@@ -1,0 +1,1075 @@
+const $ = (id) => document.getElementById(id),
+  app = $("app"),
+  mock = typeof demo === "function";
+let year = String(new Date().getFullYear()),
+  D,
+  token = "",
+  page = "홈",
+  rid = "",
+  busy = 0;
+const E = (x) =>
+  String(x ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+const logo = "<h2><em>◫</em>학교모아</h2>",
+  row = (a, b) =>
+    '<div class="row"><div>' + a + "</div><div>" + b + "</div></div>",
+  card = (x) => "<article>" + x + "</article>",
+  item = (a, b) => "<div class=item>" + row(a, b) + "</div>",
+  bar = (a, b) =>
+    '<div class=track><div style="width:' +
+    (100 * a) / (b || 1) +
+    '%"></div></div>';
+const action = (t, k, v = "", c = "link") =>
+    '<button type=button class="' +
+    c +
+    '" data-k="' +
+    k +
+    '" data-v="' +
+    E(v) +
+    '">' +
+    E(t) +
+    "</button>",
+  go = (t, v = t, c) => action(t, "go", v, c),
+  btn = (t) => '<button class="blue wide">' + t + "</button>",
+  field = (t, n, v = "", type = "text", extra = "required") =>
+    t +
+    "<input " +
+    extra +
+    ' name="' +
+    n +
+    '" id="' +
+    n +
+    '" type="' +
+    type +
+    '" value="' +
+    E(v) +
+    '">',
+  sel = (n, L, extra = "") =>
+    '<select id="' +
+    n +
+    '" name="' +
+    n +
+    '" ' +
+    extra +
+    ">" +
+    L.map((x) => "<option>" + E(x) + "</option>").join("") +
+    "</select>",
+  form = (id, x, t) => '<form id="' + id + '">' + x + btn(t) + "</form>";
+const split = (v) =>
+  v
+    .split(/[,，]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+async function api(a, p = {}) {
+  $("busy").hidden = false;
+  busy++;
+  try {
+    return demo(a, p);
+  } finally {
+    if (!--busy) $("busy").hidden = true;
+  }
+}
+function err(e) {
+  alert(e.message || e);
+  if (String(e).includes("다시 로그인")) {
+    location.reload();
+  }
+}
+let pendingLogin = null;
+function passwordFields() {
+  return (
+    field(
+      "새 비밀번호 (8자 이상)",
+      "next",
+      "",
+      "password",
+      'required autocomplete="new-password"',
+    ) +
+    field(
+      "새 비밀번호 확인",
+      "repeat",
+      "",
+      "password",
+      'required autocomplete="new-password"',
+    )
+  );
+}
+async function login() {
+  pendingLogin = null;
+  const names = await api("schools");
+  app.innerHTML =
+    "<section class=login><div class=hero>" +
+    logo +
+    "<h1>연수 기록과 자료 제출을<br>한곳에서 관리하세요.</h1><svg width='510' height='290' viewBox='0 0 510 290'><circle cx='382' cy='73' r='43' fill='#ffce62'/><path d='M0 250Q83 100 260 220Q450 70 510 250V275H0' fill='#9bdad1'/><path d='M58 145H442V269H58' fill='#fff'/><path d='M45 150H455L430 118H70' fill='#5285fc'/><path d='M185 270V100L250 50L315 100V270' fill='#ffedc3'/><path d='M168 108L250 44L332 108' fill='none' stroke='#2359d6' stroke-width='15' stroke-linejoin='round'/><circle cx='250' cy='127' r='25' fill='white'/><path d='M250 110V127L261 134' stroke='#234678' stroke-width='5' fill='none'/><path d='M223 270V203A27 27 0 0 1 277 203V270' fill='#4278f0'/><rect x='83' y='171' width='32' height='32' rx='4' fill='#accdff'/><rect x='83' y='219' width='32' height='32' rx='4' fill='#accdff'/><rect x='132' y='171' width='32' height='32' rx='4' fill='#accdff'/><rect x='132' y='219' width='32' height='32' rx='4' fill='#accdff'/><rect x='339' y='171' width='32' height='32' rx='4' fill='#accdff'/><rect x='339' y='219' width='32' height='32' rx='4' fill='#accdff'/><rect x='388' y='171' width='32' height='32' rx='4' fill='#accdff'/><rect x='388' y='219' width='32' height='32' rx='4' fill='#accdff'/><path d='M0 271H510' stroke='#48b6a3' stroke-width='12' stroke-linecap='round'/></svg></div>" +
+    form(
+      "login",
+      "<h1>학교모아 체험하기</h1><p>가상 학교의 담임교사로 둘러보세요.</p><br>학교" +
+        sel("school", names) +
+        field("이름", "name", "김하늘", "text", "readonly") +
+        (mock
+          ? "<p>새로고침하면 입력한 내용이 사라집니다.<br>실제 개인정보나 이수증은 사용하지 마세요.</p>"
+          : field("비밀번호", "pass", "", "password") +
+            "<p>첫 로그인 또는 초기화 후에는 전화번호 끝 4자리를 입력하세요.</p>"),
+      mock ? "체험 시작" : "로그인",
+    ) +
+    "</section>";
+}
+const paths = [
+  "M3 10L12 3L21 10V21H15V14H9V21H3Z",
+  "M3 5Q8 3 12 6Q16 3 21 5V20Q16 18 12 21Q8 18 3 20ZM12 6V21",
+  "M5 3H19V21H5ZM8 9H16M8 13H16M8 17H13",
+  "M3 6H10L12 9H21V20H3Z",
+  "M3 6H21M3 12H21M3 18H21",
+];
+const nav = () => [
+  "홈",
+  ...(D.open ? ["법정꾸러미 현황"] : []),
+  "내 연수 이력",
+  "이수증 등록",
+  "받은 요청",
+  "보낸 요청",
+  "새 요청 만들기",
+  "자료함",
+  ...(D.admin ? ["학교 관리"] : []),
+  ...(D.root ? ["총괄 관리"] : []),
+  ...(mock ? [] : ["비밀번호 변경"]),
+  "로그아웃",
+];
+const list = () =>
+  nav()
+    .map(
+      (x) =>
+        '<nav data-k="go" data-v="' +
+        x +
+        '" class="' +
+        (page === x ? "on" : "") +
+        '">' +
+        x +
+        "</nav>",
+    )
+    .join("");
+const mine = (r) => r.targets.includes(D.me.id),
+  sent = (r) => r.creator === D.me.id;
+const kids = (r) =>
+  D.kids.filter((k) => k.room === D.me.room && k.year === r.year);
+function done(r) {
+  return r.type === "학생 조사"
+    ? kids(r).length &&
+        kids(r).every((k) => studentValues_(r, r.answer, k.id).every(Boolean))
+    : r.answer || r.hits.length;
+}
+const requests = () => D.requests.filter((r) => r.year === year);
+function inbox(all = false) {
+  return (
+    requests()
+      .filter((r) => mine(r) && (all || !done(r)))
+      .sort((a, b) => a.due.localeCompare(b.due))
+      .map((r) =>
+        item(
+          "<p><i class=c" +
+            ["", "학생 조사", "교직원 조사", "파일 제출"].indexOf(r.type) +
+            ">" +
+            r.type +
+            "</i>　" +
+            E(r.due) +
+            "</p><b>" +
+            E(r.title) +
+            "</b>",
+          action(done(r) ? "확인 ›" : "제출 ›", "answer", r.id),
+        ),
+      )
+      .join("") || "<p>제출할 자료가 없습니다.</p>"
+  );
+}
+function outbox() {
+  return (
+    requests()
+      .filter(sent)
+      .map((r) => {
+        let n = r.rows.filter((x) => x.value).length;
+        return (
+          row(
+            "<b>" +
+              E(r.title) +
+              "</b><p>" +
+              n +
+              " / " +
+              r.rows.length +
+              "건 응답</p>",
+            action("결과 보기 ›", "result", r.id),
+          ) + bar(n, r.rows.length)
+        );
+      })
+      .join("") || "<p>보낸 요청이 없습니다.</p>"
+  );
+}
+const board = () =>
+  D.users.map((u) => ({
+    ...u,
+    items: D.board.filter((c) => c.owner === u.id && c.date.startsWith(year)),
+  }));
+function render() {
+  const r = D.requests.find((x) => x.id === rid),
+    home = page === "홈",
+    count = board().filter((x) => x.items.length).length;
+  let body = "";
+  switch (page) {
+    case "비밀번호 변경":
+      body = card(
+        form(
+          "changePassword",
+          field("현재 비밀번호", "pass", "", "password") + passwordFields(),
+          "변경 후 다시 로그인",
+        ),
+      );
+      break;
+    case "홈":
+      body =
+        card(
+          row(
+            "<h3>내가 제출할 자료　<span>" +
+              requests().filter((r) => mine(r) && !done(r)).length +
+              "</span></h3>",
+            go("전체 보기 ›", "받은 요청"),
+          ) + inbox(),
+        ) +
+        "<div class=grid>" +
+        card("<h3>보낸 요청</h3>" + outbox()) +
+        card(
+          D.open
+            ? row(
+                "<h3>법정꾸러미 등록 현황</h3>",
+                go("현황 보기 ›", "법정꾸러미 현황"),
+              ) +
+                "<strong>" +
+                count +
+                "</strong> / " +
+                D.users.length +
+                "명" +
+                bar(count, D.users.length)
+            : go("내 연수 이력"),
+        ) +
+        "</div>";
+      break;
+    case "전체":
+      body = card(list());
+      break;
+    case "법정꾸러미 현황":
+      body = D.open
+        ? card(
+            "<h3>등록 " +
+              count +
+              "명　미등록 " +
+              (D.users.length - count) +
+              '명</h3><p>교내 공개 · 원본 비공개</p><input id=search placeholder="이름 검색">' +
+              sel("job", ["전체 직종", ...new Set(D.users.map((x) => x.job))]) +
+              action("엑셀 다운로드", "excel") +
+              "<div id=board></div>",
+          )
+        : "";
+      break;
+    case "내 연수 이력":
+    case "자료함":
+      body = card(
+        go("＋ 이수증 등록", "이수증 등록", "blue") +
+          D.own
+            .filter((c) => c.date.startsWith(year))
+            .map((c) =>
+              item(
+                E(c.title) +
+                  "<p>" +
+                  E(c.date + " · " + c.hours + "") +
+                  "</p>" +
+                  E(c.tags.join(", ")),
+                action("원본 ↓", "file", c.file.id),
+              ),
+            )
+            .join("") +
+          requests()
+            .filter((r) => r.answer?.id)
+            .map((r) =>
+              item(E(r.title), action("제출 파일 ↓", "file", r.answer.id)),
+            )
+            .join(""),
+      );
+      break;
+    case "이수증 등록":
+      body = card(
+        form(
+          "cert",
+          "PDF 또는 사진" +
+            field(
+              "",
+              "upload",
+              "",
+              "file",
+              'required accept="application/pdf,image/*"',
+            ) +
+            "<p id=status>원본은 기본 비공개입니다.</p>" +
+            field("과정명", "title") +
+            field("이수일", "date", "", "date") +
+            field("이수시간 (예: 25시간)", "hours") +
+            "<input type=checkbox name=bundle id=bundle>법정꾸러미" +
+            field("세부 연수 (쉼표로 구분)", "tags", "", "text", ""),
+          "확인 후 등록",
+        ),
+      );
+      break;
+    case "받은 요청":
+      body = card(inbox(true));
+      break;
+    case "보낸 요청":
+      body = card(outbox());
+      break;
+    case "새 요청 만들기":
+      body = card(
+        form(
+          "create",
+          "요청 유형" +
+            sel("type", [
+              "연수 조사",
+              "파일 제출",
+              "교직원 조사",
+              "학생 조사",
+            ]) +
+            field("요청 제목", "title") +
+            "<div id=details></div>" +
+            field("제출 마감일", "due", "", "date") +
+            "<details><summary>대상 선택 · 기본 전체 (학생 조사는 담임만)</summary>" +
+            D.users
+              .map(
+                (u) =>
+                  '<div><input type=checkbox checked name=target value="' +
+                  u.id +
+                  '">' +
+                  E(u.name + " · " + u.job) +
+                  "</div>",
+              )
+              .join("") +
+            "</details><br>",
+          "요청 만들기",
+        ),
+      );
+      break;
+    case "자료 제출":
+      body = card(
+        "<h3>" + E(r.title) + "</h3><p>" + E(r.due) + " 마감</p>" + answer(r),
+      );
+      break;
+    case "취합 결과":
+      body = results(r);
+      break;
+    case "학교 관리":
+    case "총괄 관리":
+      body = manage();
+      break;
+  }
+  const dock = ["홈", "연수", "자료 취합", "자료함", "전체"]
+    .map(
+      (x, j) =>
+        '<button data-k=go data-v="' +
+        ["홈", "내 연수 이력", "받은 요청", "자료함", "전체"][j] +
+        '"><svg width=23 height=23 viewBox="0 0 24 24" stroke="currentColor" fill=none stroke-width=1.8><path d="' +
+        paths[j] +
+        '"/></svg>' +
+        x +
+        "</button>",
+    )
+    .join("");
+  app.innerHTML =
+    "<section><aside>" +
+    logo +
+    list() +
+    "</aside><main><header><div class=mobile>" +
+    logo +
+    "</div><b>" +
+    E(D.school) +
+    " · 체험판" +
+    "</b>" +
+    sel(
+      "year",
+      [
+        year,
+        ...[0, 1, 2, 3, 4, 5]
+          .map((i) => String(new Date().getFullYear() - i))
+          .filter((x) => x !== year),
+      ],
+      "class=compact",
+    ) +
+    "<div class=desktop>" +
+    E(D.me.name) +
+    '</div></header><div class="row heading"><div><h1>' +
+    (home ? E(D.me.name) + " 선생님, 안녕하세요" : page) +
+    "</h1>" +
+    (home
+      ? "<p>" +
+        new Date().toLocaleDateString("ko-KR") +
+        (mock ? " · 체험판" : "") +
+        "</p>"
+      : "") +
+    "</div><div class=actions>" +
+    (home
+      ? go("↑ 이수증 등록", "이수증 등록", "") +
+        go("＋ 새 요청 만들기", "새 요청 만들기", "blue")
+      : "") +
+    "</div></div>" +
+    body +
+    '</main><div class="mobile dock">' +
+    dock +
+    "</div></section>";
+  if ($("board")) filterBoard();
+  if ($("details")) details();
+}
+function filterBoard() {
+  const rows = board().filter(
+    (u) =>
+      u.name.includes($("search").value) &&
+      (!$("job").selectedIndex || u.job === $("job").value),
+  );
+  $("board").innerHTML = rows
+    .map((u) =>
+      item(
+        "<b>" +
+          E(u.name) +
+          "</b>　" +
+          E(u.job) +
+          u.items
+            .map(
+              (c) =>
+                "<details><summary>" +
+                E(c.title + " · " + c.date + " · " + c.hours + "") +
+                "</summary>" +
+                E(c.tags.join(", ")) +
+                "</details>",
+            )
+            .join(""),
+        u.items.length ? "<i class=c1>등록</i>" : "미등록",
+      ),
+    )
+    .join("");
+  return rows.flatMap((u) =>
+    u.items.length
+      ? u.items.map((c) => [
+          u.name,
+          u.job,
+          c.title,
+          c.date,
+          c.hours,
+          c.tags.join(", "),
+        ])
+      : [[u.name, u.job, "미등록"]],
+  );
+}
+function details() {
+  const t = $("type").value;
+  $("details").innerHTML =
+    t === "연수 조사"
+      ? field("검색어 (쉼표 구분, 하나 이상 일치)", "keys") +
+        field("이수 시작", "start", year + "-01-01", "date") +
+        field("이수 종료", "end", year + "-12-31", "date") +
+        (D.me.files ? "<input type=checkbox name=original>원본 요청" : "")
+      : t === "파일 제출"
+        ? ""
+        : t === "학생 조사"
+          ? "<div id=questions>" +
+            questionForm() +
+            "</div>" +
+            action("＋ 질문 추가", "addQuestion")
+          : field("선택지 (쉼표 구분)", "options");
+}
+
+function questionForm() {
+  return (
+    '<fieldset>질문<input name="question" required placeholder="예: 옷 사이즈">선택지 (쉼표 구분)<input name="choices" required placeholder="130, 140, 150">' +
+    action("질문 삭제", "removeQuestion") +
+    "</fieldset>"
+  );
+}
+function answer(r) {
+  if (r.type === "학생 조사") {
+    const K = kids(r),
+      qs = questions_(r),
+      n = K.filter((k) =>
+        studentValues_(r, r.answer, k.id).every(Boolean),
+      ).length;
+    return (
+      row(
+        "<b>" + E(D.me.room) + "　" + n + " / " + K.length + "명</b>",
+        "<span id=saved>선택 시 자동 저장</span>",
+      ) +
+      bar(n, K.length) +
+      action("미입력 찾기", "missing") +
+      K.map((k) => {
+        const values = studentValues_(r, r.answer, k.id);
+        return (
+          "<div class=item><b>" +
+          E(k.no + "　" + k.name) +
+          "</b>" +
+          qs
+            .map(({ label, choices }, i) =>
+              row(
+                E(label),
+                '<select class=compact aria-label="' +
+                  E(k.name + " " + label) +
+                  '" data-kid="' +
+                  k.id +
+                  '" data-index="' +
+                  i +
+                  '"><option disabled ' +
+                  (!values[i] ? "selected" : "") +
+                  ">선택</option>" +
+                  choices
+                    .map(
+                      (v) =>
+                        "<option " +
+                        (values[i] === v ? "selected" : "") +
+                        ">" +
+                        E(v) +
+                        "</option>",
+                    )
+                    .join("") +
+                  "</select>",
+              ),
+            )
+            .join("") +
+          "</div>"
+        );
+      }).join("")
+    );
+  }
+  if (r.type === "연수 조사")
+    return (
+      "<p>검색어　" +
+      E(r.keys.join(", ")) +
+      "</p>" +
+      r.hits.map((c) => item(E(c.title), "자료 일치")).join("") +
+      go("이수증 등록") +
+      (r.hits.length
+        ? ""
+        : form(
+            "submitAnswer",
+            "<input name=value type=hidden value=미이수>",
+            r.answer ? "미이수로 응답함" : "미이수로 응답",
+          ))
+    );
+  return form(
+    "submitAnswer",
+    r.type === "파일 제출"
+      ? field("파일 선택", "upload", "", "file")
+      : sel("value", r.options),
+    r.answer ? "다시 제출" : "제출하기",
+  );
+}
+
+function grade(room) {
+  return room.match(/^\d+/)?.[0] || "기타";
+}
+function selectedRows(r) {
+  return r.rows.filter(
+    (x) =>
+      (!$("grade")?.selectedIndex ||
+        grade(x.room) + "학년" === $("grade").value) &&
+      (!$("roomFilter")?.selectedIndex || x.room === $("roomFilter").value),
+  );
+}
+function counts(r, rows) {
+  return questions_(r).map(({ label, choices }, i) => ({
+    label,
+    items: choices.map((v) => [
+      v,
+      rows.filter((x) => x.values[i] === v).length,
+    ]),
+    missing: rows.filter((x) => !x.values[i]).length,
+  }));
+}
+function studentReport(r) {
+  const rows = selectedRows(r),
+    n = rows.filter((x) => x.value).length;
+  return (
+    row(
+      "<b>전체 문항 완료 " + n + " / " + rows.length + "명</b>",
+      action("엑셀 ↓", "excel"),
+    ) +
+    bar(n, rows.length) +
+    counts(r, rows)
+      .map(
+        (q) =>
+          "<hr>" +
+          row("<h3>" + E(q.label) + "</h3>", "미응답 " + q.missing + "명") +
+          q.items
+            .map(([v, num]) => row(E(v), num + "명") + bar(num, rows.length))
+            .join(""),
+      )
+      .join("") +
+    "<hr><h3>학생별 응답</h3>" +
+    rows
+      .map((x) =>
+        item(
+          E(x.room + "　" + x.no + "　" + x.student),
+          E(x.values.map((v) => v || "미응답").join(" · ")),
+        ),
+      )
+      .join("")
+  );
+}
+function results(r) {
+  if (r.type === "학생 조사") {
+    const rooms = [...new Set(r.rows.map((x) => x.room))].sort();
+    return card(
+      "<h3>" +
+        E(r.title) +
+        "</h3><div class=filters>" +
+        sel("grade", [
+          "전체 학년",
+          ...new Set(rooms.map((x) => grade(x) + "학년")),
+        ]) +
+        sel("roomFilter", ["전체 학급", ...rooms]) +
+        "</div><div id=stats>" +
+        studentReport(r) +
+        "</div>",
+    );
+  }
+
+  const rows = r.rows,
+    n = rows.filter((x) => x.value).length;
+  return card(
+    "<h3>" +
+      E(r.title) +
+      "</h3>" +
+      row(
+        "응답 " + n + " / " + rows.length,
+        action("엑셀 ↓", "excel") +
+          (rows.some((x) => x.files?.length) ? action("ZIP ↓", "zip") : ""),
+      ) +
+      bar(n, rows.length) +
+      r.options
+        .map((x) => {
+          let v = rows.filter((y) => y.value === x).length;
+          return row(E(x), v + "명") + bar(v, n);
+        })
+        .join("") +
+      rows
+        .map((x) =>
+          item(
+            E(x.student ? x.room + " " + x.no + " " + x.student : x.name),
+            E(x.value || "미응답") +
+              (x.files || []).map((f) => action("↓", "file", f.id)).join(""),
+          ),
+        )
+        .join(""),
+  );
+}
+
+function roster() {
+  return card(
+    "<details><summary>명단 수정 · " +
+      year +
+      "학년도</summary>" +
+      [...D.users, ...D.kids.filter((k) => k.year === year)]
+        .map((x) =>
+          item(
+            E([x.room, x.no, x.name].filter(Boolean).join(" ")),
+            action("수정", "edit", x.id) +
+              (x.no ? action("삭제", "remove", x.id) : ""),
+          ),
+        )
+        .join("") +
+      "</details>",
+  );
+}
+function manage() {
+  if (page === "총괄 관리")
+    return card(
+      form(
+        "school",
+        field("학교명", "name") +
+          field("학교관리자 이름", "manager") +
+          field("전화번호 끝 4자리", "last"),
+        "학교 추가",
+      ) +
+        D.schools
+          .map((s) =>
+            item(
+              E(s.name) + " " + s.count + "명",
+              s.name === D.school
+                ? "현재 학교"
+                : action(s.disabled ? "재개" : "중지", "toggleSchool", s.name),
+            ),
+          )
+          .join(""),
+    );
+  return (
+    card(
+      row(
+        "<h3>법정꾸러미 현황</h3>",
+        action(
+          D.open ? "교내 공개 중 · 숨기기" : "비공개 중 · 공개하기",
+          "visibility",
+        ),
+      ) + "<p>개인 기록과 요청 결과에는 영향이 없습니다.</p>",
+    ) +
+    card(
+      "<h3>체험용 교직원</h3>" +
+        D.users
+          .map((u) => item(E(u.name), E(u.job) + " " + E(u.room || "")))
+          .join(""),
+    )
+  );
+}
+function download(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+async function excel(r) {
+  const book = new ExcelJS.Workbook(),
+    sheet = book.addWorksheet("결과");
+  if (r?.type === "학생 조사") {
+    const rows = selectedRows(r);
+    sheet.addRows([
+      ["담당자", "학급", "번호", "학생", ...questions_(r).map((q) => q.label)],
+      ...rows.map((x) => [x.name, x.room, x.no, x.student, ...x.values]),
+    ]);
+    const stats = book.addWorksheet("항목별 통계");
+    stats.addRow(["범위", "질문", "항목", "인원"]);
+    const rooms = [...new Set(rows.map((x) => x.room))];
+    const groups = [
+      ["선택 전체", rows],
+      ...[...new Set(rooms.map(grade))].map((g) => [
+        g + "학년",
+        rows.filter((x) => grade(x.room) === g),
+      ]),
+      ...rooms.map((room) => [room, rows.filter((x) => x.room === room)]),
+    ];
+    for (const [scope, group] of groups)
+      for (const q of counts(r, group))
+        for (const [v, num] of [...q.items, ["미응답", q.missing]])
+          stats.addRow([scope, q.label, v, num]);
+    stats.columns.forEach((c) => (c.width = 22));
+  } else
+    sheet.addRows(
+      r
+        ? [
+            ["담당자", "학급", "번호", "학생", "응답"],
+            ...r.rows.map((x) => [x.name, x.room, x.no, x.student, x.value]),
+          ]
+        : [
+            ["이름", "직종", "과정명", "이수일", "시간", "세부 연수"],
+            ...filterBoard(),
+          ],
+    );
+  sheet.columns.forEach((c) => (c.width = 24));
+  sheet.getRow(1).font = { bold: true };
+  download(new Blob([await book.xlsx.writeBuffer()]), page + ".xlsx");
+}
+async function loadFile(f) {
+  if (!f || f.size > 10000000) throw Error("10MB 이하 파일을 선택하세요");
+  return {
+    name: f.name,
+    data: await new Promise((ok, no) => {
+      const reader = new FileReader();
+      reader.onload = () => ok(reader.result.split(",")[1]);
+      reader.onerror = no;
+      reader.readAsDataURL(f);
+    }),
+  };
+}
+async function parsePDF(f) {
+  $("status").textContent = "분석 중…";
+  try {
+    const lib = await import("./vendor/pdf.min.mjs");
+    lib.GlobalWorkerOptions.workerSrc = "./vendor/pdf.worker.min.mjs";
+    const doc = await lib.getDocument({
+      data: await f.arrayBuffer(),
+      isEvalSupported: false,
+    }).promise;
+    const text = (await (await doc.getPage(1)).getTextContent()).items
+      .map((x) => x.str)
+      .join("")
+      .replace(/\s/g, "");
+    const title =
+      text.match(
+        /(\(교원\)\d{4}년법정의무연수꾸러미(?:과정[A-Z,ⅠⅡ]+\(통합\))?)/,
+      )?.[1] || "";
+    $("title").value = title;
+    $("bundle").checked = title.includes("꾸러미");
+    $("date").value =
+      text.match(/~(\d{4}\.\d{2}\.\d{2})/)?.[1].replaceAll(".", "-") || "";
+    $("hours").value = text.match(/이수시간[:：]?([^(]+)/)?.[1] || "";
+    $("tags").value =
+      text.match(/법정의무연수차[시:]*(.*?)(?:위와같이|$)/)?.[1] || "";
+    $("status").textContent = "추출 내용을 확인하고 누락된 항목을 입력하세요.";
+  } catch {
+    $("status").textContent = "자동 인식이 어렵습니다. 직접 입력해 주세요.";
+  }
+}
+async function refresh() {
+  D = await api("view");
+  render();
+}
+async function click(k, v) {
+  const r = D.requests.find((x) => x.id === rid);
+  if (k === "go" && v === "로그아웃") {
+    await api("logout");
+
+    token = "";
+    D = null;
+    return login();
+  }
+  if (k === "addQuestion")
+    return $("questions").insertAdjacentHTML("beforeend", questionForm());
+  if (k === "missing") {
+    const input = [...document.querySelectorAll("[data-kid]")].find(
+      (x) => !x.selectedIndex,
+    );
+    if (input) {
+      input.scrollIntoView({ block: "center" });
+      input.focus();
+    } else alert("모두 입력했습니다.");
+    return;
+  }
+  if (k === "edit" || k === "remove") {
+    const kid = D.kids.find((k) => k.id === v),
+      x = kid || D.users.find((u) => u.id === v);
+    const p = {
+      target: kid ? "student" : "staff",
+      id: v,
+      remove: k === "remove",
+    };
+    if (p.remove) {
+      if (!confirm(x.name + " 학생을 명단에서 삭제할까요?")) return;
+    } else {
+      for (const key of ["name", "room", kid ? "no" : "job"]) {
+        const value = prompt(
+          { name: "이름", room: "학급 (예: 4-2)", no: "번호", job: "직종" }[
+            key
+          ],
+          x[key] || "",
+        );
+        if (value === null) return;
+        p[key] = value.trim();
+      }
+    }
+    await api("roster", p);
+    return refresh();
+  }
+  if (k === "reset") {
+    const last = prompt("전화번호 끝 4자리");
+    if (last) {
+      await api("reset", { id: v, last });
+      alert("초기화했습니다. 전화번호 끝 4자리로 로그인하세요.");
+    }
+    return;
+  }
+  if (k === "excel") return excel(page === "취합 결과" ? r : null);
+  if (k === "file" || k === "zip") {
+    const files =
+      r?.rows?.flatMap((x) =>
+        (x.files || []).map((f) => ({ ...f, name: x.name + "_" + f.name })),
+      ) || [];
+    if (k === "file") {
+      const f = [
+        ...D.own.map((c) => c.file),
+        ...files,
+        ...D.requests.map((x) => x.answer),
+      ].find((x) => x?.id === v);
+      return download(
+        new Blob([
+          Uint8Array.from(atob(await api("download", { id: v })), (c) =>
+            c.charCodeAt(0),
+          ),
+        ]),
+        f.name,
+      );
+    }
+    const z = new JSZip();
+    for (const [j, f] of files.entries())
+      z.file(
+        j + "_" + f.name.replace(/[\/\\]/g, "_"),
+        await api("download", { id: f.id }),
+        { base64: true },
+      );
+    return download(await z.generateAsync({ type: "blob" }), "제출자료.zip");
+  }
+  if (k === "go") page = v;
+  else if (["answer", "result"].includes(k)) {
+    rid = v;
+    page = k === "answer" ? "자료 제출" : "취합 결과";
+  } else if (confirm("변경하시겠습니까?")) await api(k, { id: v, name: v });
+  await refresh();
+  window.scrollTo(0, 0);
+}
+async function submit(f) {
+  const data = new FormData(f),
+    p = Object.fromEntries(data),
+    a = f.id;
+  if (a === "firstPassword" || a === "changePassword") {
+    if (p.next !== p.repeat) throw Error("비밀번호가 일치하지 않습니다.");
+    if (
+      Array.from(p.next).length < 8 ||
+      new TextEncoder().encode(p.next).length > 72
+    )
+      throw Error("새 비밀번호는 8자 이상 72바이트 이하로 입력하세요.");
+    delete p.repeat;
+    if (a === "changePassword") {
+      await api(a, p);
+
+      token = "";
+      D = null;
+      alert("변경한 비밀번호로 다시 로그인하세요.");
+      return login();
+    }
+  }
+  if (a === "login" || a === "firstPassword") {
+    const result = await api(
+      "login",
+      a === "login" ? p : { ...pendingLogin, next: p.next },
+    );
+    if (result?.needsPassword) {
+      pendingLogin = p;
+      f.outerHTML = form(
+        "firstPassword",
+        "<h1>새 비밀번호 설정</h1><p>첫 로그인입니다. 다음부터 사용할 비밀번호를 정하세요.</p>" +
+          passwordFields(),
+        "저장하고 로그인",
+      );
+      $("next").focus();
+      return;
+    }
+    pendingLogin = null;
+    token = result;
+
+    page = "홈";
+  } else if (a === "cert") {
+    await api(a, {
+      ...p,
+      file: await loadFile(p.upload),
+      tags: split(p.tags),
+      upload: null,
+    });
+    page = "내 연수 이력";
+  } else if (a === "create") {
+    if (p.type === "학생 조사") {
+      const choices = data.getAll("choices");
+      p.questions = data.getAll("question").map((label, i) => ({
+        label: label.trim(),
+        choices: split(choices[i]),
+      }));
+      p.options = choices[0];
+    }
+    Object.assign(p, {
+      targets: data.getAll("target"),
+      year,
+      keys: split(p.keys || ""),
+      options: split(p.options || ""),
+      original: !!p.original,
+      start: p.start || "",
+      end: p.end || "",
+    });
+    if (
+      p.type === "연수 조사" &&
+      !confirm(
+        "기등록 자료 일치 " +
+          (await api("preview", p)) +
+          "명입니다. 요청을 생성할까요?",
+      )
+    )
+      return;
+    await api("new", p);
+    page = "보낸 요청";
+  } else if (a === "submitAnswer") {
+    await api("answer", {
+      id: rid,
+      value: p.value || "",
+      file: p.upload ? await loadFile(p.upload) : null,
+    });
+    page = "받은 요청";
+  } else {
+    if (p.rows)
+      p.rows = p.rows
+        .trim()
+        .split(/\r?\n/)
+        .map((x) => x.split("\t").map((v) => v.trim()));
+    await api(a, { ...p, year });
+    if (["staff", "school"].includes(a))
+      alert("등록 완료. 첫 로그인에는 전화번호 끝 4자리를 사용하세요.");
+  }
+  await refresh();
+  window.scrollTo(0, 0);
+}
+app.onclick = (e) => {
+  const el = e.target.closest("[data-k]");
+  if (el?.dataset.k === "removeQuestion") {
+    if ($("questions").children.length > 1) el.closest("fieldset").remove();
+    return;
+  }
+  if (el && !busy) click(el.dataset.k, el.dataset.v).catch(err);
+};
+app.onsubmit = (e) => {
+  e.preventDefault();
+  if (!busy) submit(e.target).catch(err);
+};
+app.oninput = (e) => {
+  if (e.target.id === "search") filterBoard();
+};
+app.onchange = async (e) => {
+  const x = e.target;
+  try {
+    if (["grade", "roomFilter"].includes(x.id)) {
+      const r = D.requests.find((y) => y.id === rid);
+      if (x.id === "grade") {
+        $("roomFilter").selectedIndex = 0;
+        for (const opt of [...$("roomFilter").options].slice(1))
+          opt.hidden =
+            !!x.selectedIndex && grade(opt.value) + "학년" !== x.value;
+      }
+      $("stats").innerHTML = studentReport(r);
+    }
+    if (x.id === "type") details();
+    if (x.id === "year") {
+      year = x.value;
+      page = "홈";
+      await refresh();
+    }
+    if (x.id === "job") filterBoard();
+    if (x.id === "upload" && $("status")) {
+      for (const key of ["title", "tags", "hours", "date"]) $(key).value = "";
+      $("bundle").checked = false;
+      $("status").textContent = "사진은 이수 정보를 직접 입력하세요.";
+      if (x.files[0]?.type === "application/pdf") {
+        x.disabled = true;
+        busy++;
+        try {
+          await parsePDF(x.files[0]);
+        } finally {
+          busy--;
+          x.disabled = false;
+        }
+      }
+    }
+    if (x.dataset.kid && x.selectedIndex) {
+      const r = D.requests.find((y) => y.id === rid);
+      $("saved").textContent = "저장 중";
+      const index = Number(x.dataset.index),
+        value = x.value;
+      x.disabled = true;
+      await api("answer", { id: rid, kid: x.dataset.kid, index, value });
+      r.answer = r.answer || {};
+      r.answer[answerKey_(x.dataset.kid, index)] = value;
+      if (!busy && page === "자료 제출") {
+        render();
+        $("saved").textContent = "저장 완료";
+      }
+    }
+  } catch (e) {
+    err(e);
+    await refresh();
+  }
+};
+(token ? refresh() : login()).catch(err);
