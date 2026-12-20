@@ -25,7 +25,7 @@
 
   function account(u) {
     const role = { root: "총괄 관리자", admin: "학교 관리자", staff: "교직원" }[u.role];
-    const reset = u.id !== D.me.id && u.role !== "root"
+    const reset = !document.body.hasAttribute("data-fixed-pin") && u.id !== D.me.id && u.role !== "root"
       ? action("비밀번호 초기화", "reset", u.id) : "";
     const managed = u.role !== "staff";
     return `<div class="setting-account">

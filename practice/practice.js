@@ -19,7 +19,7 @@ function check_(x, msg = "접근할 수 없습니다") {
 function account_(s, name, job, room, last, role) {
   check_(
     name && /^\d{4}$/.test(last) && !s.users.some((x) => x.name === name),
-    "이름 중복 또는 전화번호 끝 4자리 오류",
+    "이름 또는 체험용 번호를 확인하세요",
   );
   const u = {
     id: id_(),
@@ -27,9 +27,7 @@ function account_(s, name, job, room, last, role) {
     job,
     room,
     role,
-    first: true,
-    initialPin: true,
-    password: hash_(String(last)),
+    password: hash_("1234"),
   };
   s.users.push(u);
 }
@@ -168,14 +166,6 @@ function run_(db, a, p, session) {
   }
   if (a === "visibility" && admin) {
     s.open = !s.open;
-    return;
-  }
-  if (a === "reset" && admin) {
-    const u = s.users.find((x) => x.id === p.id);
-    check_(u && u.id !== me.id && u.role !== "root" && /^\d{4}$/.test(p.last));
-    u.initialPin = true;
-    u.password = hash_(String(p.last));
-    u.first = true;
     return;
   }
   if (a === "suspend" && admin) {
@@ -420,17 +410,6 @@ function run_(db, a, p, session) {
   }
   check_(false);
 }
-function setPassword_(u, next) {
-  check_(
-    typeof next === "string" &&
-      Array.from(next).length >= 8 &&
-      Utilities.newBlob(next).getBytes().length <= 72,
-    "새 비밀번호는 8자 이상 72바이트 이하로 입력하세요.",
-  );
-  u.password = hash_(next);
-  u.first = false;
-  delete u.initialPin;
-}
 function dispatch_(db, cache, commit, a, p, token) {
   if (a === "schools")
     return db.schools.filter((s) => !s.disabled).map((s) => s.name);
@@ -445,23 +424,10 @@ function dispatch_(db, cache, commit, a, p, token) {
     check_(n < 6, "15분 후 다시 시도하세요");
     cache.put(key, String(n + 1), 900);
     check_(
-      !u.first || u.initialPin,
-      "이전 버전에서 등록된 초기 계정입니다. 학교관리자에게 비밀번호 초기화를 요청하세요.",
-    );
-    check_(
       typeof p.pass === "string" &&
-        (!u.first || /^\d{4}$/.test(p.pass)) &&
         bcrypt_().compareSync(p.pass, u.password),
       "로그인 정보를 확인하세요",
     );
-    if (u.first) {
-      if (p.next === undefined) {
-        cache.remove(key);
-        return { needsPassword: true };
-      }
-      setPassword_(u, p.next);
-      commit();
-    }
     cache.remove(key);
     token = id_() + id_();
     cache.put(
@@ -480,27 +446,6 @@ function dispatch_(db, cache, commit, a, p, token) {
     session = JSON.parse(cache.get(key) || "null");
   check_(session, "다시 로그인하세요");
   if (a === "logout") {
-    cache.remove(key);
-    return;
-  }
-  if (a === "changePassword") {
-    const u = db.schools
-      .find((s) => s.name === session.school && !s.disabled)
-      ?.users.find((x) => x.id === session.id);
-    check_(
-      u &&
-        !u.suspended &&
-        u.revision === session.revision &&
-        !u.first &&
-        u.password === session.version,
-      "다시 로그인하세요",
-    );
-    check_(
-      typeof p.pass === "string" && bcrypt_().compareSync(p.pass, u.password),
-      "현재 비밀번호를 확인하세요.",
-    );
-    setPassword_(u, p.next);
-    commit();
     cache.remove(key);
     return;
   }

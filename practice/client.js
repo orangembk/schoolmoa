@@ -72,27 +72,7 @@ function err(e) {
     location.reload();
   }
 }
-let pendingLogin = null;
-function passwordFields() {
-  return (
-    field(
-      "새 비밀번호 (8자 이상)",
-      "next",
-      "",
-      "password",
-      'required autocomplete="new-password"',
-    ) +
-    field(
-      "새 비밀번호 확인",
-      "repeat",
-      "",
-      "password",
-      'required autocomplete="new-password"',
-    )
-  );
-}
 async function login() {
-  pendingLogin = null;
   const names = await api("schools");
   app.innerHTML =
     "<section class=login><div class=hero>" +
@@ -106,7 +86,7 @@ async function login() {
         (mock
           ? "<p>체험용 가상 학교입니다. 이 기기에만 저장되며 실제 개인정보는 입력하지 마세요.</p>"
           : field("비밀번호", "pass", "", "password") +
-            "<p>가상교사 · 가상담당자 · 가상관리자<br>세 계정 모두 초기 비밀번호는 1234입니다.<br><a href=../test/>서버 연동 테스트로 이동</a></p>"),
+            "<p>가상교사 · 가상담당자 · 가상관리자<br>모든 체험 계정의 비밀번호는 1234로 고정됩니다.</p>"),
       mock ? "체험 시작" : "로그인",
     ) +
     "</section>";
@@ -129,7 +109,6 @@ const nav = () => [
   "자료함",
   ...(D.admin ? ["학교 관리"] : []),
   ...(D.root ? ["총괄 관리"] : []),
-  ...(mock ? [] : ["비밀번호 변경"]),
   "로그아웃",
 ];
 const list = () =>
@@ -218,15 +197,6 @@ function render() {
     count = board().filter((x) => x.items.length).length;
   let body = "";
   switch (page) {
-    case "비밀번호 변경":
-      body = card(
-        form(
-          "changePassword",
-          field("현재 비밀번호", "pass", "", "password") + passwordFields(),
-          "변경 후 다시 로그인",
-        ),
-      );
-      break;
     case "홈":
       body =
         card(
@@ -670,7 +640,7 @@ function mountRoster() {
         "이름",
         "직종",
         "담당 학급",
-        labRoster ? "초기 번호" : "전화번호 끝 4자리",
+        "체험용 번호 (1234)",
       ];
   const examples = student
     ? [
@@ -732,7 +702,7 @@ function mountRoster() {
   const notice = labRoster
     ? student
       ? "예시학생1~60만 입력하세요. 학교당 최대 60명입니다."
-      : "가상교사1~10만 등록할 수 있습니다. 초기 번호는 1234입니다. 담당 학급은 담임만 입력하세요."
+      : "가상교사1~10만 등록할 수 있습니다. 체험용 번호는 1234입니다. 담당 학급은 담임만 입력하세요."
     : "";
   function filtered() {
     const q = $("ro-search").value.trim(),
@@ -835,10 +805,8 @@ function mountRoster() {
               : input(
                   "last",
                   headers[3],
-                  labRoster ? "1234" : "",
-                  labRoster
-                    ? "readonly"
-                    : 'inputmode="numeric" maxlength="4" autocomplete="off"',
+                  "1234",
+                  "readonly",
                 ))) + button("save", x ? "변경 저장" : "등록", "blue wide"),
     });
     if (x && !student) $("ro-job").value = x.job;
@@ -1085,7 +1053,7 @@ function manage() {
         "school",
         field("학교명", "name") +
           field("학교관리자 이름", "manager") +
-          field("전화번호 끝 4자리", "last"),
+          field("체험용 번호", "last", "1234", "text", "readonly"),
         "학교 추가",
       ) +
         D.schools
@@ -1123,9 +1091,6 @@ function manage() {
                     u.id,
                   )
                 : "") +
-                (u.id !== D.me.id && u.role !== "root"
-                  ? action("암호 초기화", "reset", u.id)
-                  : "") +
                 (u.suspended
                   ? ""
                   : action(
@@ -1410,14 +1375,6 @@ async function click(k, v) {
     } else alert("모두 입력했습니다.");
     return;
   }
-  if (k === "reset") {
-    const last = prompt("전화번호 끝 4자리");
-    if (last) {
-      await api("reset", { id: v, last });
-      alert("초기화했습니다. 전화번호 끝 4자리로 로그인하세요.");
-    }
-    return;
-  }
   if (k === "excel") return excel(page === "취합 결과" ? r : null);
   if (k === "file" || k === "zip") {
     const files =
@@ -1469,42 +1426,8 @@ async function submit(f) {
   const data = new FormData(f),
     p = Object.fromEntries(data),
     a = f.id;
-  if (a === "firstPassword" || a === "changePassword") {
-    if (p.next !== p.repeat) throw Error("비밀번호가 일치하지 않습니다.");
-    if (
-      Array.from(p.next).length < 8 ||
-      new TextEncoder().encode(p.next).length > 72
-    )
-      throw Error("새 비밀번호는 8자 이상 72바이트 이하로 입력하세요.");
-    delete p.repeat;
-    if (a === "changePassword") {
-      await api(a, p);
-      
-      token = "";
-      D = null;
-      alert("변경한 비밀번호로 다시 로그인하세요.");
-      return login();
-    }
-  }
-  if (a === "login" || a === "firstPassword") {
-    const result = await api(
-      "login",
-      a === "login" ? p : { ...pendingLogin, next: p.next },
-    );
-    if (result?.needsPassword) {
-      pendingLogin = p;
-      f.outerHTML = form(
-        "firstPassword",
-        "<h1>새 비밀번호 설정</h1><p>첫 로그인입니다. 연습용 비밀번호를 정하세요. 새로고침하면 초기화됩니다.</p>" +
-          passwordFields(),
-        "저장하고 로그인",
-      );
-      $("next").focus();
-      return;
-    }
-    pendingLogin = null;
-    token = result;
-    
+  if (a === "login") {
+    token = await api("login", p);
     page = "홈";
   } else if (a === "cert") {
     if (!p.title.trim() || !p.hours.trim())
@@ -1561,7 +1484,7 @@ async function submit(f) {
         .map((x) => x.split("\t").map((v) => v.trim()));
     await api(a, { ...p, year });
     if (["staff", "school"].includes(a))
-      alert("등록 완료. 첫 로그인에는 전화번호 끝 4자리를 사용하세요.");
+      alert("등록 완료. 체험 비밀번호는 1234입니다.");
   }
   await refresh();
   window.scrollTo(0, 0);
