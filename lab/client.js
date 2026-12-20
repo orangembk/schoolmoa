@@ -1,0 +1,1006 @@
+const $ = (id) => document.getElementById(id),
+  app = $("app"),
+  mock = typeof demo === "function";
+let year = "2026",
+  D,
+  token = sessionStorage.moaLab || "",
+  page = "홈",
+  rid = "",
+  busy = 0;
+const E = (x) =>
+  String(x ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+const logo = "<h2><em>◫</em>학교모아</h2>",
+  row = (a, b) =>
+    '<div class="row"><div>' + a + "</div><div>" + b + "</div></div>",
+  card = (x) => "<article>" + x + "</article>",
+  item = (a, b) => "<div class=item>" + row(a, b) + "</div>",
+  bar = (a, b) =>
+    '<div class=track><div style="width:' +
+    (100 * a) / (b || 1) +
+    '%"></div></div>';
+const action = (t, k, v = "", c = "link") =>
+    '<button type=button class="' +
+    c +
+    '" data-k="' +
+    k +
+    '" data-v="' +
+    E(v) +
+    '">' +
+    E(t) +
+    "</button>",
+  go = (t, v = t, c) => action(t, "go", v, c),
+  btn = (t) => '<button class="blue wide">' + t + "</button>",
+  field = (t, n, v = "", type = "text", extra = "required") =>
+    t +
+    "<input " +
+    extra +
+    ' name="' +
+    n +
+    '" id="' +
+    n +
+    '" type="' +
+    type +
+    '" value="' +
+    E(v) +
+    '">',
+  sel = (n, L, extra = "") =>
+    '<select id="' +
+    n +
+    '" name="' +
+    n +
+    '" ' +
+    extra +
+    ">" +
+    L.map((x) => "<option>" + E(x) + "</option>").join("") +
+    "</select>",
+  form = (id, x, t) => '<form id="' + id + '">' + x + btn(t) + "</form>";
+const split = (v) =>
+  v
+    .split(/[,，]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+// Apps Script ContentService redirects the response. Keep credentials in the POST body.
+async function requestSchool(endpoint, action, params, token) {
+  let response, data;
+  try {
+    response = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=UTF-8" },
+      credentials: "omit",
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+      body: JSON.stringify({ action, params, token }),
+      signal: AbortSignal.timeout(90000),
+    });
+    data = await response.json();
+    if (!response.ok || typeof data?.ok !== "boolean") throw Error();
+  } catch {
+    throw Error(
+      "서버 응답을 확인할 수 없습니다. 저장 여부를 확인한 뒤 다시 시도하세요.",
+    );
+  }
+  if (!data.ok) throw Error(data.error);
+  return data.value;
+}
+async function api(action, params = {}) {
+  $("busy").hidden = false;
+  busy++;
+  $("app").inert = true;
+  try {
+    return await requestSchool(
+      "https://script.google.com/macros/s/AKfycbxisd153-NjFSPAc9lT8cXUWR0z1JB_8HK381jpEwOz8dDGRhIlNRD7R0wphpmrXb9v/exec",
+      action,
+      params,
+      token,
+    );
+  } finally {
+    if (!--busy) {
+      $("busy").hidden = true;
+      $("app").inert = false;
+    }
+  }
+}
+function err(e) {
+  alert(e.message || e);
+  if (String(e).includes("다시 로그인")) {
+    sessionStorage.removeItem("moaLab");
+    location.reload();
+  }
+}
+let pendingLogin = null;
+function passwordFields() {
+  return (
+    field(
+      "새 비밀번호 (8자 이상)",
+      "next",
+      "",
+      "password",
+      'required autocomplete="new-password"',
+    ) +
+    field(
+      "새 비밀번호 확인",
+      "repeat",
+      "",
+      "password",
+      'required autocomplete="new-password"',
+    )
+  );
+}
+async function login() {
+  pendingLogin = null;
+  const code = sessionStorage.labCode || "";
+  app.innerHTML =
+    "<section class=login><div class=hero>" +
+    logo +
+    "<h1>가상 학교에서 자료를 제출하고<br>다른 기기에서 이어 보세요.</h1><svg width='510' height='290' viewBox='0 0 510 290'><circle cx='382' cy='73' r='43' fill='#ffce62'/><path d='M0 250Q83 100 260 220Q450 70 510 250V275H0' fill='#9bdad1'/><path d='M58 145H442V269H58' fill='#fff'/><path d='M45 150H455L430 118H70' fill='#5285fc'/><path d='M185 270V100L250 50L315 100V270' fill='#ffedc3'/><path d='M168 108L250 44L332 108' fill='none' stroke='#2359d6' stroke-width='15' stroke-linejoin='round'/><circle cx='250' cy='127' r='25' fill='white'/><path d='M250 110V127L261 134' stroke='#234678' stroke-width='5' fill='none'/><path d='M223 270V203A27 27 0 0 1 277 203V270' fill='#4278f0'/><rect x='83' y='171' width='32' height='32' rx='4' fill='#accdff'/><rect x='83' y='219' width='32' height='32' rx='4' fill='#accdff'/><rect x='132' y='171' width='32' height='32' rx='4' fill='#accdff'/><rect x='132' y='219' width='32' height='32' rx='4' fill='#accdff'/><rect x='339' y='171' width='32' height='32' rx='4' fill='#accdff'/><rect x='339' y='219' width='32' height='32' rx='4' fill='#accdff'/><rect x='388' y='171' width='32' height='32' rx='4' fill='#accdff'/><rect x='388' y='219' width='32' height='32' rx='4' fill='#accdff'/><path d='M0 271H510' stroke='#48b6a3' stroke-width='12' stroke-linecap='round'/></svg></div>" +
+    form(
+      "login",
+      "<h1>통합 연습</h1><p>예시 자료 전용 · 실제 비밀번호는 사용하지 마세요.</p>" +
+        row(
+          "<b>연습 코드</b>",
+          action(code ? "새 공간 만들기" : "처음이라면 공간 만들기", "space"),
+        ) +
+        field(
+          "",
+          "code",
+          code,
+          "text",
+          'required placeholder="다른 기기에서 복사한 코드" autocomplete=off',
+        ) +
+        row(
+          "<p>다른 기기에서도 같은 코드를 사용하세요.</p>",
+          action("코드 복사", "copy"),
+        ) +
+        "학교" +
+        sel("school", ["가상가온초", "가상누리초"]) +
+        "이름" +
+        sel("name", ["가상교사1", "가상담당자", "가상관리자", "가상교사2"]) +
+        field(
+          "비밀번호",
+          "pass",
+          "",
+          "password",
+          'required autocomplete=off placeholder="최초 로그인은 1234"',
+        ) +
+        "<p>계정마다 첫 로그인 시 연습용 비밀번호를 정합니다.</p>",
+      "로그인",
+    ) +
+    "</section>";
+}
+const paths = [
+  "M3 10L12 3L21 10V21H15V14H9V21H3Z",
+  "M3 5Q8 3 12 6Q16 3 21 5V20Q16 18 12 21Q8 18 3 20ZM12 6V21",
+  "M5 3H19V21H5ZM8 9H16M8 13H16M8 17H13",
+  "M3 6H10L12 9H21V20H3Z",
+  "M3 6H21M3 12H21M3 18H21",
+];
+const nav = () => [
+  "홈",
+  ...(D.open ? ["법정꾸러미 현황"] : []),
+  "내 연수 이력",
+  "이수증 등록",
+  "받은 요청",
+  "보낸 요청",
+  "새 요청 만들기",
+  "자료함",
+  ...(D.admin ? ["학교 관리"] : []),
+  ...(D.root ? ["총괄 관리"] : []),
+  ...(mock ? [] : ["비밀번호 변경"]),
+  "로그아웃",
+];
+const list = () =>
+  nav()
+    .map(
+      (x) =>
+        '<nav data-k="go" data-v="' +
+        x +
+        '" class="' +
+        (page === x ? "on" : "") +
+        '">' +
+        x +
+        "</nav>",
+    )
+    .join("");
+const mine = (r) => r.targets.includes(D.me.id),
+  sent = (r) => r.creator === D.me.id;
+const kids = (r) =>
+  D.kids.filter((k) => k.room === D.me.room && k.year === r.year);
+function done(r) {
+  return r.type === "학생 조사"
+    ? kids(r).length &&
+        kids(r).every((k) => studentValues_(r, r.answer, k.id).every(Boolean))
+    : r.answer || r.hits.length;
+}
+const requests = () => D.requests.filter((r) => r.year === year);
+function inbox(all = false) {
+  return (
+    requests()
+      .filter((r) => mine(r) && (all || (!r.closed && !done(r))))
+      .sort((a, b) => a.due.localeCompare(b.due))
+      .map((r) =>
+        item(
+          "<p><i class=c" +
+            ["", "학생 조사", "교직원 조사", "파일 제출"].indexOf(r.type) +
+            ">" +
+            r.type +
+            "</i>　" +
+            E(r.due) +
+            "</p><b>" +
+            E(r.title) +
+            "</b>",
+          r.closed
+            ? "<p>제출 마감</p>"
+            : action(done(r) ? "확인 ›" : "제출 ›", "answer", r.id),
+        ),
+      )
+      .join("") || "<p>제출할 자료가 없습니다.</p>"
+  );
+}
+function outbox() {
+  return (
+    requests()
+      .filter(sent)
+      .map((r) => {
+        let n = r.rows.filter((x) => x.value).length;
+        return (
+          row(
+            "<b>" +
+              E(r.title) +
+              "</b><p>" +
+              n +
+              " / " +
+              r.rows.length +
+              "건 응답</p>",
+            action(
+              r.closed ? "제출 재개" : "제출 마감",
+              "toggleRequest",
+              r.id,
+            ) + action("결과 보기 ›", "result", r.id),
+          ) + bar(n, r.rows.length)
+        );
+      })
+      .join("") || "<p>보낸 요청이 없습니다.</p>"
+  );
+}
+const activeUsers = () => D.users.filter((u) => !u.suspended);
+const board = () =>
+  activeUsers().map((u) => ({
+    ...u,
+    items: D.board.filter((c) => c.owner === u.id && c.date.startsWith(year)),
+  }));
+function render() {
+  const r = D?.requests.find((x) => x.id === rid),
+    home = page === "홈",
+    count = board().filter((x) => x.items.length).length;
+  let body = "";
+  switch (page) {
+    case "비밀번호 변경":
+      body = card(
+        form(
+          "changePassword",
+          field("현재 비밀번호", "pass", "", "password") + passwordFields(),
+          "변경 후 다시 로그인",
+        ),
+      );
+      break;
+    case "홈":
+      body =
+        card(
+          row(
+            "<h3>내가 제출할 자료　<span>" +
+              requests().filter((r) => mine(r) && !r.closed && !done(r))
+                .length +
+              "</span></h3>",
+            go("전체 보기 ›", "받은 요청"),
+          ) + inbox(),
+        ) +
+        "<div class=grid>" +
+        card("<h3>보낸 요청</h3>" + outbox()) +
+        card(
+          D.open
+            ? row(
+                "<h3>법정꾸러미 등록 현황</h3>",
+                go("현황 보기 ›", "법정꾸러미 현황"),
+              ) +
+                "<strong>" +
+                count +
+                "</strong> / " +
+                activeUsers().length +
+                "명" +
+                bar(count, activeUsers().length)
+            : go("내 연수 이력"),
+        ) +
+        "</div>";
+      break;
+    case "전체":
+      body = card(list());
+      break;
+    case "법정꾸러미 현황":
+      body = D.open
+        ? card(
+            "<h3>등록 " +
+              count +
+              "명　미등록 " +
+              (activeUsers().length - count) +
+              '명</h3><p>교내 공개 · 원본 비공개</p><input id=search placeholder="이름 검색">' +
+              sel("job", [
+                "전체 직종",
+                ...new Set(activeUsers().map((x) => x.job)),
+              ]) +
+              action("엑셀 다운로드", "excel") +
+              "<div id=board></div>",
+          )
+        : "";
+      break;
+    case "내 연수 이력":
+    case "자료함":
+      body = card(
+        go("＋ 이수증 등록", "이수증 등록", "blue") +
+          D.own
+            .filter((c) => c.date.startsWith(year))
+            .map((c) =>
+              item(
+                E(c.title) +
+                  "<p>" +
+                  E(c.date + " · " + c.hours + "") +
+                  "</p>" +
+                  E(c.tags.join(", ")),
+                action("원본 ↓", "file", c.file.id),
+              ),
+            )
+            .join("") +
+          requests()
+            .filter((r) => r.answer?.id)
+            .map((r) =>
+              item(E(r.title), action("제출 파일 ↓", "file", r.answer.id)),
+            )
+            .join(""),
+      );
+      break;
+    case "이수증 등록":
+      body = card(
+        form(
+          "cert",
+          "<h3>예시 이수증 선택</h3><p>선택한 과정의 가상 PDF를 Google Drive에 보관합니다. 원본은 기본 비공개입니다.</p><select name=course id=course><option value=bundle>법정꾸러미 · 직종별 15시간</option><option value=firstaid>응급처치 실습 · 2시간</option></select>",
+          "예시 이수증 등록",
+        ),
+      );
+      break;
+    case "받은 요청":
+      body = card(inbox(true));
+      break;
+    case "보낸 요청":
+      body = card(outbox());
+      break;
+    case "새 요청 만들기":
+      body = card(
+        form(
+          "create",
+          "요청 유형" +
+            sel("type", [
+              "연수 조사",
+              "파일 제출",
+              "교직원 조사",
+              "학생 조사",
+            ]) +
+            "<div id=details></div><p>연습용 요청은 유형별로 한 번씩 만들 수 있습니다. 마감 후 다시 열 수 있습니다.</p>",
+          "요청 만들기",
+        ),
+      );
+      break;
+    case "자료 제출":
+      body = card(
+        "<h3>" +
+          E(r.title) +
+          "</h3><p>" +
+          E(r.due) +
+          " 마감</p>" +
+          (r.closed ? "제출이 마감되었습니다." : answer(r)),
+      );
+      break;
+    case "취합 결과":
+      body = results(r);
+      break;
+    case "학교 관리":
+    case "총괄 관리":
+      body = manage();
+      break;
+  }
+  const dock = ["홈", "연수", "자료 취합", "자료함", "전체"]
+    .map(
+      (x, j) =>
+        '<button data-k=go data-v="' +
+        ["홈", "내 연수 이력", "받은 요청", "자료함", "전체"][j] +
+        '"><svg width=23 height=23 viewBox="0 0 24 24" stroke="currentColor" fill=none stroke-width=1.8><path d="' +
+        paths[j] +
+        '"/></svg>' +
+        x +
+        "</button>",
+    )
+    .join("");
+  app.innerHTML =
+    "<section><aside>" +
+    logo +
+    list() +
+    "</aside><main><header><div class=mobile>" +
+    logo +
+    "</div><b>" +
+    E(D.school) +
+    "</b>" +
+    go("계정 전환", "계정 전환", "link") +
+    "<div class=desktop>" +
+    E(D.me.name) +
+    '</div></header><div class=lab>2026 · 가상 학교 전용　<button type=button data-k=copy class=link>연습 코드 복사</button></div><div class="row heading"><div><h1>' +
+    (home ? E(D.me.name) + " 선생님, 안녕하세요" : page) +
+    "</h1>" +
+    (home
+      ? "<p>" +
+        new Date().toLocaleDateString("ko-KR") +
+        (mock ? " · 체험판" : "") +
+        "</p>"
+      : "") +
+    "</div><div class=actions>" +
+    (home
+      ? go("↑ 이수증 등록", "이수증 등록", "") +
+        go("＋ 새 요청 만들기", "새 요청 만들기", "blue")
+      : "") +
+    "</div></div>" +
+    body +
+    '</main><div class="mobile dock">' +
+    dock +
+    "</div></section>";
+  if ($("board")) filterBoard();
+  if ($("details")) details();
+}
+function filterBoard() {
+  const rows = board().filter(
+    (u) =>
+      u.name.includes($("search").value) &&
+      (!$("job").selectedIndex || u.job === $("job").value),
+  );
+  $("board").innerHTML = rows
+    .map((u) =>
+      item(
+        "<b>" +
+          E(u.name) +
+          "</b>　" +
+          E(u.job) +
+          u.items
+            .map(
+              (c) =>
+                "<details><summary>" +
+                E(c.title + " · " + c.date + " · " + c.hours + "") +
+                "</summary>" +
+                E(c.tags.join(", ")) +
+                "</details>",
+            )
+            .join(""),
+        u.items.length ? "<i class=c1>등록</i>" : "미등록",
+      ),
+    )
+    .join("");
+  return rows.flatMap((u) =>
+    u.items.length
+      ? u.items.map((c) => [
+          u.name,
+          u.job,
+          c.title,
+          c.date,
+          c.hours,
+          c.tags.join(", "),
+        ])
+      : [[u.name, u.job, "미등록"]],
+  );
+}
+function details() {
+  const i = $("type").selectedIndex;
+  $("details").innerHTML =
+    "<h3>" +
+    [
+      "응급처치 이수 확인",
+      "학년별 평가계획",
+      "교직원 점심 메뉴",
+      "체험학습 준비 조사",
+    ][i] +
+    "</h3><p>" +
+    (i === 3
+      ? "가상교사1 · 단체복 사이즈와 점심 메뉴"
+      : "가상교사1과 가상교사2 중 활성 계정") +
+    " · 2026년</p>" +
+    (i === 0 && D.me.files
+      ? "<label><input type=checkbox name=original> 이수증 원본 요청</label>"
+      : "");
+}
+function answer(r) {
+  if (r.type === "학생 조사") {
+    const K = kids(r),
+      qs = questions_(r),
+      n = K.filter((k) =>
+        studentValues_(r, r.answer, k.id).every(Boolean),
+      ).length;
+    return (
+      row(
+        "<b>" + E(D.me.room) + "　" + n + " / " + K.length + "명</b>",
+        "<span id=saved>선택 시 자동 저장</span>",
+      ) +
+      bar(n, K.length) +
+      action("미입력 찾기", "missing") +
+      K.map((k) => {
+        const values = studentValues_(r, r.answer, k.id);
+        return (
+          "<div class=item><b>" +
+          E(k.no + "　" + k.name) +
+          "</b>" +
+          qs
+            .map(({ label, choices }, i) =>
+              row(
+                E(label),
+                '<select class=compact aria-label="' +
+                  E(k.name + " " + label) +
+                  '" data-kid="' +
+                  k.id +
+                  '" data-index="' +
+                  i +
+                  '"><option disabled ' +
+                  (!values[i] ? "selected" : "") +
+                  ">선택</option>" +
+                  choices
+                    .map(
+                      (v) =>
+                        "<option " +
+                        (values[i] === v ? "selected" : "") +
+                        ">" +
+                        E(v) +
+                        "</option>",
+                    )
+                    .join("") +
+                  "</select>",
+              ),
+            )
+            .join("") +
+          "</div>"
+        );
+      }).join("")
+    );
+  }
+  if (r.type === "연수 조사")
+    return (
+      "<p>검색어　" +
+      E(r.keys.join(", ")) +
+      "</p>" +
+      r.hits.map((c) => item(E(c.title), "자료 일치")).join("") +
+      go("이수증 등록") +
+      (r.hits.length
+        ? ""
+        : form(
+            "submitAnswer",
+            "<input name=value type=hidden value=미이수>",
+            r.answer ? "미이수로 응답함" : "미이수로 응답",
+          ))
+    );
+  return form(
+    "submitAnswer",
+    r.type === "파일 제출"
+      ? "<p>가상 평가계획 PDF를 제출합니다.</p>"
+      : sel("value", r.options),
+    r.answer ? "다시 제출" : "제출하기",
+  );
+}
+
+function grade(room) {
+  return room.match(/^\d+/)?.[0] || "기타";
+}
+function selectedRows(r) {
+  return r.rows.filter(
+    (x) =>
+      (!$("grade")?.selectedIndex ||
+        grade(x.room) + "학년" === $("grade").value) &&
+      (!$("roomFilter")?.selectedIndex || x.room === $("roomFilter").value),
+  );
+}
+function counts(r, rows) {
+  return questions_(r).map(({ label, choices }, i) => ({
+    label,
+    items: choices.map((v) => [
+      v,
+      rows.filter((x) => x.values[i] === v).length,
+    ]),
+    missing: rows.filter((x) => !x.values[i]).length,
+  }));
+}
+function studentReport(r) {
+  const rows = selectedRows(r),
+    n = rows.filter((x) => x.value).length;
+  return (
+    row(
+      "<b>전체 문항 완료 " + n + " / " + rows.length + "명</b>",
+      action("엑셀 ↓", "excel"),
+    ) +
+    bar(n, rows.length) +
+    counts(r, rows)
+      .map(
+        (q) =>
+          "<hr>" +
+          row("<h3>" + E(q.label) + "</h3>", "미응답 " + q.missing + "명") +
+          q.items
+            .map(([v, num]) => row(E(v), num + "명") + bar(num, rows.length))
+            .join(""),
+      )
+      .join("") +
+    "<hr><h3>학생별 응답</h3>" +
+    rows
+      .map((x) =>
+        item(
+          E(x.room + "　" + x.no + "　" + x.student),
+          E(x.values.map((v) => v || "미응답").join(" · ")),
+        ),
+      )
+      .join("")
+  );
+}
+function results(r) {
+  if (r.type === "학생 조사") {
+    const rooms = [...new Set(r.rows.map((x) => x.room))].sort();
+    return card(
+      "<h3>" +
+        E(r.title) +
+        "</h3><div class=filters>" +
+        sel("grade", [
+          "전체 학년",
+          ...new Set(rooms.map((x) => grade(x) + "학년")),
+        ]) +
+        sel("roomFilter", ["전체 학급", ...rooms]) +
+        "</div><div id=stats>" +
+        studentReport(r) +
+        "</div>",
+    );
+  }
+
+  const rows = r.rows,
+    n = rows.filter((x) => x.value).length;
+  return card(
+    "<h3>" +
+      E(r.title) +
+      "</h3>" +
+      row(
+        "응답 " + n + " / " + rows.length,
+        action("엑셀 ↓", "excel") +
+          (rows.some((x) => x.files?.length) ? action("ZIP ↓", "zip") : ""),
+      ) +
+      bar(n, rows.length) +
+      r.options
+        .map((x) => {
+          let v = rows.filter((y) => y.value === x).length;
+          return row(E(x), v + "명") + bar(v, n);
+        })
+        .join("") +
+      rows
+        .map((x) =>
+          item(
+            E(x.student ? x.room + " " + x.no + " " + x.student : x.name),
+            E(x.value || "미응답") +
+              (x.files || []).map((f) => action("↓", "file", f.id)).join(""),
+          ),
+        )
+        .join(""),
+  );
+}
+
+function manage() {
+  return (
+    card(
+      row(
+        "<h3>법정꾸러미 현황</h3>",
+        action(
+          D.open ? "교내 공개 중 · 숨기기" : "비공개 중 · 공개하기",
+          "visibility",
+        ),
+      ) + "<p>개인 기록과 요청 결과에는 영향이 없습니다.</p>",
+    ) +
+    card(
+      "<h3>계정 및 이수증 원본 권한</h3>" +
+        D.users
+          .map((u) =>
+            item(
+              E(u.name) + (u.suspended ? " · 사용 중지" : ""),
+              (u.role === "staff"
+                ? action(
+                    u.suspended ? "계정 복구" : "계정 중지",
+                    "suspend",
+                    u.id,
+                  )
+                : "") +
+                (u.id !== D.me.id && u.role !== "root"
+                  ? action("암호 초기화", "reset", u.id)
+                  : "") +
+                (u.suspended
+                  ? ""
+                  : action(
+                      u.files ? "권한 해제" : "권한 부여",
+                      "permission",
+                      u.id,
+                    )),
+            ),
+          )
+          .join(""),
+    )
+  );
+}
+function download(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+async function excel(r) {
+  const book = new ExcelJS.Workbook(),
+    sheet = book.addWorksheet("결과");
+  if (r?.type === "학생 조사") {
+    const rows = selectedRows(r);
+    sheet.addRows([
+      ["담당자", "학급", "번호", "학생", ...questions_(r).map((q) => q.label)],
+      ...rows.map((x) => [x.name, x.room, x.no, x.student, ...x.values]),
+    ]);
+    const stats = book.addWorksheet("항목별 통계");
+    stats.addRow(["범위", "질문", "항목", "인원"]);
+    const rooms = [...new Set(rows.map((x) => x.room))];
+    const groups = [
+      ["선택 전체", rows],
+      ...[...new Set(rooms.map(grade))].map((g) => [
+        g + "학년",
+        rows.filter((x) => grade(x.room) === g),
+      ]),
+      ...rooms.map((room) => [room, rows.filter((x) => x.room === room)]),
+    ];
+    for (const [scope, group] of groups)
+      for (const q of counts(r, group))
+        for (const [v, num] of [...q.items, ["미응답", q.missing]])
+          stats.addRow([scope, q.label, v, num]);
+    stats.columns.forEach((c) => (c.width = 22));
+  } else
+    sheet.addRows(
+      r
+        ? [
+            ["담당자", "학급", "번호", "학생", "응답"],
+            ...r.rows.map((x) => [x.name, x.room, x.no, x.student, x.value]),
+          ]
+        : [
+            ["이름", "직종", "과정명", "이수일", "시간", "세부 연수"],
+            ...filterBoard(),
+          ],
+    );
+  sheet.columns.forEach((c) => (c.width = 24));
+  sheet.getRow(1).font = { bold: true };
+  download(new Blob([await book.xlsx.writeBuffer()]), page + ".xlsx");
+}
+async function refresh() {
+  D = await api("view");
+  render();
+}
+async function click(k, v) {
+  const r = D?.requests.find((x) => x.id === rid);
+  if (k === "space") {
+    if (
+      $("code").value &&
+      !confirm("새 공간을 만들기 전에 이전 코드를 따로 보관하세요. 계속할까요?")
+    )
+      return;
+    const code = await api("create");
+    sessionStorage.labCode = code;
+    $("code").value = code;
+    $("pass").focus();
+    alert(
+      "공간이 생성되었습니다. 다른 기기에서 사용하려면 코드를 복사해 보관하세요.",
+    );
+    return;
+  }
+  if (k === "copy") {
+    const code = $("code")?.value.trim() || sessionStorage.labCode;
+    if (!code) return alert("먼저 공간을 만드세요.");
+    try {
+      await navigator.clipboard.writeText(code);
+      alert("연습 코드를 복사했습니다. 다른 사람에게 공유하지 마세요.");
+    } catch {
+      prompt("연습 코드를 복사하세요.", code);
+    }
+    return;
+  }
+  if (k === "go" && v === "로그아웃") {
+    if (
+      !confirm(
+        "로그아웃하면 이 탭에서 연습 코드가 지워집니다. 코드를 따로 보관하셨나요?",
+      )
+    )
+      return;
+    sessionStorage.removeItem("labCode");
+  }
+  if (k === "go" && ["계정 전환", "로그아웃"].includes(v)) {
+    await api("logout");
+    sessionStorage.removeItem("moaLab");
+    token = "";
+    D = null;
+    return login();
+  }
+  if (k === "addQuestion")
+    return $("questions").insertAdjacentHTML("beforeend", questionForm());
+  if (k === "missing") {
+    const input = [...document.querySelectorAll("[data-kid]")].find(
+      (x) => !x.selectedIndex,
+    );
+    if (input) {
+      input.scrollIntoView({ block: "center" });
+      input.focus();
+    } else alert("모두 입력했습니다.");
+    return;
+  }
+  if (k === "reset") {
+    if (confirm("연습용 초기 번호 1234로 재설정할까요?")) {
+      await api("reset", { id: v });
+      alert("초기화했습니다.");
+    }
+    return;
+  }
+  if (k === "excel") return excel(page === "취합 결과" ? r : null);
+  if (k === "file" || k === "zip") {
+    const files =
+      r?.rows?.flatMap((x) =>
+        (x.files || []).map((f) => ({ ...f, name: x.name + "_" + f.name })),
+      ) || [];
+    if (k === "file") {
+      const f = [
+        ...D.own.map((c) => c.file),
+        ...files,
+        ...D.requests.map((x) => x.answer),
+      ].find((x) => x?.id === v);
+      return download(
+        new Blob([
+          Uint8Array.from(atob(await api("download", { id: v })), (c) =>
+            c.charCodeAt(0),
+          ),
+        ]),
+        f.name,
+      );
+    }
+    const z = new JSZip();
+    for (const [j, f] of files.entries())
+      z.file(
+        j + "_" + f.name.replace(/[\/\\]/g, "_"),
+        await api("download", { id: f.id }),
+        { base64: true },
+      );
+    return download(await z.generateAsync({ type: "blob" }), "제출자료.zip");
+  }
+  if (k === "go") page = v;
+  else if (["answer", "result"].includes(k)) {
+    rid = v;
+    page = k === "answer" ? "자료 제출" : "취합 결과";
+  } else if (
+    confirm(
+      k === "suspend"
+        ? "계정 상태를 변경할까요? 중지하면 로그인과 원본 권한이 해제되며 기록은 유지됩니다."
+        : k === "toggleRequest"
+          ? "제출 가능 상태를 변경할까요? 기존 응답은 유지됩니다."
+          : "변경하시겠습니까?",
+    )
+  )
+    await api(k, { id: v, name: v });
+  await refresh();
+  window.scrollTo(0, 0);
+}
+async function submit(f) {
+  const data = new FormData(f),
+    p = Object.fromEntries(data),
+    a = f.id;
+  if (a === "firstPassword" || a === "changePassword") {
+    if (p.next !== p.repeat) throw Error("비밀번호가 일치하지 않습니다.");
+    if (
+      Array.from(p.next).length < 8 ||
+      new TextEncoder().encode(p.next).length > 72
+    )
+      throw Error("새 비밀번호는 8자 이상 72바이트 이하로 입력하세요.");
+    delete p.repeat;
+    if (a === "changePassword") {
+      await api(a, p);
+      sessionStorage.removeItem("moaLab");
+      token = "";
+      D = null;
+      alert("변경한 비밀번호로 다시 로그인하세요.");
+      return login();
+    }
+  }
+  if (a === "login" || a === "firstPassword") {
+    if (a === "login") p.code = p.code.trim();
+    const result = await api(
+      "login",
+      a === "login" ? p : { ...pendingLogin, next: p.next },
+    );
+    if (a === "login") sessionStorage.labCode = p.code;
+    if (result?.needsPassword) {
+      pendingLogin = p;
+      f.outerHTML = form(
+        "firstPassword",
+        "<h1>새 비밀번호 설정</h1><p>첫 로그인입니다. 다음부터 사용할 비밀번호를 정하세요.</p>" +
+          passwordFields(),
+        "저장하고 로그인",
+      );
+      $("next").focus();
+      return;
+    }
+    pendingLogin = null;
+    token = result;
+    sessionStorage.moaLab = token;
+    page = "홈";
+  } else if (a === "cert") {
+    await api(a, p);
+    page = "내 연수 이력";
+  } else if (a === "create") {
+    await api("new", { type: p.type, original: !!p.original });
+    page = "보낸 요청";
+  } else if (a === "submitAnswer") {
+    await api("answer", { id: rid, value: p.value || "" });
+    page = "받은 요청";
+  }
+  await refresh();
+  window.scrollTo(0, 0);
+}
+app.onclick = (e) => {
+  const el = e.target.closest("[data-k]");
+  if (el?.dataset.k === "removeQuestion") {
+    if ($("questions").children.length > 1) el.closest("fieldset").remove();
+    return;
+  }
+  if (el && !busy) click(el.dataset.k, el.dataset.v).catch(err);
+};
+app.onsubmit = (e) => {
+  e.preventDefault();
+  if (!busy) submit(e.target).catch(err);
+};
+app.oninput = (e) => {
+  if (e.target.id === "search") filterBoard();
+};
+app.onchange = async (e) => {
+  const x = e.target;
+  try {
+    if (["grade", "roomFilter"].includes(x.id)) {
+      const r = D?.requests.find((y) => y.id === rid);
+      if (x.id === "grade") {
+        $("roomFilter").selectedIndex = 0;
+        for (const opt of [...$("roomFilter").options].slice(1))
+          opt.hidden =
+            !!x.selectedIndex && grade(opt.value) + "학년" !== x.value;
+      }
+      $("stats").innerHTML = studentReport(r);
+    }
+    if (x.id === "type") details();
+    if (x.id === "year") {
+      year = x.value;
+      page = "홈";
+      await refresh();
+    }
+    if (x.id === "job") filterBoard();
+    if (x.dataset.kid && x.selectedIndex) {
+      const r = D?.requests.find((y) => y.id === rid);
+      $("saved").textContent = "저장 중";
+      const index = Number(x.dataset.index),
+        value = x.value;
+      x.disabled = true;
+      await api("answer", { id: rid, kid: x.dataset.kid, index, value });
+      r.answer = r.answer || {};
+      r.answer[answerKey_(x.dataset.kid, index)] = value;
+      if (!busy && page === "자료 제출") {
+        render();
+        $("saved").textContent = "저장 완료";
+      }
+    }
+  } catch (e) {
+    err(e);
+    await refresh();
+  }
+};
+(token ? refresh() : login()).catch(err);
