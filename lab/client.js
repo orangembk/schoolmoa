@@ -673,7 +673,7 @@ function results(r) {
           (rows.some((x) => x.files?.length) ? action("ZIP ↓", "zip") : ""),
       ) +
       bar(n, rows.length) +
-      r.options
+      (r.type === "교직원 조사" ? r.options : [])
         .map((x) => {
           let v = rows.filter((y) => y.value === x).length;
           return row(E(x), v + "명") + bar(v, n);
