@@ -490,4 +490,5 @@ fieldset {
 .login form{padding:22px 0}.login p{line-height:1.5;margin:6px 0 12px}.login h1{margin-bottom:8px}
 #busy{height:auto;color:white;padding:7px;text-align:center}
 #code{font-size:14px;letter-spacing:0}
+.cert-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:6px;margin:10px 0}.cert-details>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;background:#f3f7fe;border-radius:8px;font-size:14px;overflow-wrap:anywhere}.cert-details b{color:#2454ba;white-space:nowrap}#certDuplicate:not(:empty){padding:12px;background:#fff3dd;color:#893900;border-radius:8px}#cert button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:700px){.login .hero svg{display:none}.login .hero h1{display:none}.login .hero{padding:16px}.login form{padding-top:0}.login .row{flex-wrap:wrap}}

@@ -58,6 +58,7 @@ function approvedSample(digest) {
 }
 function showStorage() {
   const form = $("cert");
+  showDetails(form);
   const cloud = approvedSample(form.dataset.digest);
   $("destination").textContent = cloud
     ? "예시 PDF와 이수 정보가 가상 학교에 저장됩니다."
@@ -77,7 +78,13 @@ function temporaryHistory() {
               "<p>" +
               E(c.date + " · " + c.hours + (c.bundle ? " · 법정꾸러미" : "")) +
               "</p>" +
-              E(c.tags.join(", ")),
+              (c.tags.length
+                ? "<details><summary>세부 연수 " +
+                  c.tags.length +
+                  "개</summary>" +
+                  detailList(c.tags, c.periods) +
+                  "</details>"
+                : ""),
             action("원본 ↓", "localFile", i),
           ),
         )
@@ -95,13 +102,7 @@ async function registerLab(p) {
     ),
   );
   const sample = approvedSample(digest);
-  const same = (c) =>
-    c.date === p.date &&
-    c.title.replace(/\s/g, "") === p.title.replace(/\s/g, "");
-  if (
-    D.own.some(same) ||
-    temporaryCerts.some((c) => c.digest === digest || same(c))
-  )
+  if (duplicateCertificate(digest, p.title, p.date))
     throw Error("이미 등록된 이수증입니다.");
   if (sample) {
     // Send only the exact approved bytes checked above. Never include the user's file name or form.
@@ -118,9 +119,70 @@ async function registerLab(p) {
       tags: split(p.tags),
       file: f,
       digest,
+      periods: $("cert").dataset.periods === "true",
     });
   }
   return !!sample;
+}
+
+function certKey(s) {
+  return s
+    .normalize("NFKC")
+    .replace(/[\s\u200B-\u200D\uFEFF]/g, "")
+    .toLowerCase();
+}
+function duplicateCertificate(digest, title, date) {
+  const sample = Object.values(samples).find((m) => m.digest === digest);
+  return [...temporaryCerts, ...D.own].find(
+    (c) =>
+      (digest && c.digest === digest) ||
+      (sample &&
+        sample.date === c.date &&
+        certKey(sample.title) === certKey(c.title)) ||
+      (date && c.date === date && certKey(title) === certKey(c.title)),
+  );
+}
+function breakDown(raw, periods) {
+  const m = raw.match(
+    /^(.+?)\s*[(（]?(\d+(?:\.\d+)?\s*시간(?:\s*\d+\s*분)?|\d+\s*(?:차시|분))\s*[)）]?$/,
+  );
+  if (m) return [m[1].trim(), m[2]];
+  const n = periods && raw.match(/^(.+[가-힣])\s*(\d{1,2})$/);
+  return n ? [n[1], n[2] + "차시"] : [raw, "표기 없음"];
+}
+function detailList(tags, periods) {
+  return (
+    '<div class="cert-details">' +
+    tags
+      .map((t) => {
+        const [name, unit] = breakDown(t, periods);
+        return "<div><span>" + E(name) + "</span><b>" + E(unit) + "</b></div>";
+      })
+      .join("") +
+    "</div>"
+  );
+}
+function showDetails(form) {
+  const tags = split($("tags").value);
+  const periods = form.dataset.periods === "true";
+  $("detailPreview").innerHTML = tags.length
+    ? "<p>세부 연수별 표기 · " +
+      tags.length +
+      "개</p>" +
+      detailList(tags, periods) +
+      (periods
+        ? "<p>끝에 붙은 숫자는 차시로 표시합니다. 총 이수시간은 이수증에 기재된 값을 사용합니다.</p>"
+        : "")
+    : "";
+  const dup = duplicateCertificate(
+    form.dataset.digest,
+    $("title").value,
+    $("date").value,
+  );
+  $("certDuplicate").textContent = dup
+    ? "이미 등록된 이수증입니다. " + dup.date + " · " + dup.title
+    : "";
+  form.querySelector("button.blue").disabled = !!dup;
 }
 const $ = (id) => document.getElementById(id),
   app = $("app"),
@@ -1500,9 +1562,13 @@ function certificateFields(lines) {
     }
   }
   title = title.trim().replace(/\s+/g, " ");
-  const d = compact.match(
-    /(?:이수일자?|수료일자?|종료일자?|[~∼～–])[:：]?(20\d\d)[.년/-](\d{1,2})[.월/-](\d{1,2})/,
-  );
+  const d =
+    compact.match(
+      /(?:이수일자?|수료일자?|종료일자?)[:：]?(20\d\d)[.년/-](\d{1,2})[.월/-](\d{1,2})/,
+    ) ||
+    compact.match(
+      /(?:이수일자?|수료일자?|종료일자?|[~∼～–])[:：]?(20\d\d)[.년/-](\d{1,2})[.월/-](\d{1,2})/,
+    );
   const date = d
     ? [d[1], d[2].padStart(2, "0"), d[3].padStart(2, "0")].join("-")
     : "";
@@ -1533,7 +1599,8 @@ function certificateFields(lines) {
       tags = [...new Set(split(raw))];
     }
   }
-  return { title, date, hours, tags, bundle };
+  const periods = /법정의무연수차|세부연수차시/.test(compact);
+  return { title, date, hours, tags, bundle, periods };
 }
 async function parsePDF(f) {
   const lib = await import("../vendor/pdf.min.mjs");
@@ -1544,13 +1611,24 @@ async function parsePDF(f) {
   });
   try {
     const doc = await task.promise;
+    let best,
+      score = 0;
     for (let n = 1; n <= Math.min(doc.numPages, 5); n++) {
       const page = await doc.getPage(n);
       const fields = certificateFields(
         certificateLines((await page.getTextContent()).items),
       );
-      if (fields.title || fields.hours || fields.date) return fields;
+      const rank =
+        Number(!!fields.title) * 3 +
+        Number(!!fields.hours) * 2 +
+        Number(!!fields.date);
+      if (rank > score) {
+        best = fields;
+        score = rank;
+      }
+      if (score === 6) break;
     }
+    return best;
   } finally {
     await task.destroy();
   }
@@ -1580,7 +1658,7 @@ function certificateForm() {
       ) +
       "</div></div>" +
       '<label class="bundle-choice"><input type=checkbox name=bundle id=bundle> 법정꾸러미</label>' +
-      '<div>세부 연수 <span id="tagCount"></span></div><textarea name=tags id=tags aria-label="세부 연수" placeholder="쉼표로 구분해 입력하세요"></textarea><p id="destination"></p>',
+      '<div>세부 연수 <span id="tagCount"></span></div><textarea name=tags id=tags aria-label="세부 연수" placeholder="쉼표로 구분해 입력하세요"></textarea><div id="detailPreview"></div><p id="certDuplicate" role="alert"></p><p id="destination"></p>',
     "확인 후 등록",
   );
 }
@@ -1595,6 +1673,7 @@ async function inspectCertificate(input) {
   for (const k of ["title", "tags", "date", "hours"]) $(k).value = "";
   $("bundle").checked = false;
   form.dataset.digest = "";
+  form.dataset.periods = "false";
   certificateSummary();
   if (!f) {
     status.textContent = "파일을 선택하세요.";
@@ -1621,6 +1700,7 @@ async function inspectCertificate(input) {
     if (!form.isConnected) return;
     if (fields) {
       for (const k of ["title", "hours", "date"]) $(k).value = fields[k];
+      form.dataset.periods = String(fields.periods);
       $("tags").value = fields.tags.join(", ");
       $("bundle").checked = fields.bundle;
     }
