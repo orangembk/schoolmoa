@@ -1,0 +1,51 @@
+*{box-sizing:border-box}
+body{margin:0;color:#172f52;background:#f4f8ff;font:16px/1.7 system-ui,sans-serif;word-break:keep-all}
+header,aside,details,#apply{background:white}
+header{border-bottom:1px solid #dfe8f5}
+nav,main,footer{width:min(1080px,92%);margin:auto}
+nav,.hero,.legend{display:flex;align-items:center;justify-content:space-between;gap:24px}
+nav{height:74px;font-size:14px}
+nav strong{font-size:21px;margin-right:auto}
+a,b,small{color:#1752cc}
+nav a,.btn{text-decoration:none;font-weight:600}
+nav a:hover{text-decoration:underline}
+i,.btn{background:#205be3;color:white;border-radius:10px;display:inline-block}
+i{font-style:normal;padding:0 8px}
+.btn{padding:12px 18px;margin:8px 4px 0 0}
+.light{background:#e1ecff;color:#1746ad}
+.btn:hover{background:#133ea5;color:white}
+.hero{padding:76px 0}
+h1{font-size:clamp(30px,3.6vw,45px);line-height:1.3;letter-spacing:-.055em;margin:16px 0}
+p,li,footer{color:#485f7b}
+aside,details,#apply{border:1px solid #dce6f5;border-radius:16px}
+aside{width:38%;padding:32px;box-shadow:0 15px 40px #21488814}
+h3{font-size:22px;margin:8px 0 18px}
+.bar{display:flex;overflow:hidden;border-radius:8px;background:#edf1fa;height:16px;margin:14px 0}
+.bar span,.legend span:before{background:#235ce3}
+.legend span:before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.bar span:nth-child(2),.legend span:nth-child(2):before{background:#11a891}
+.bar span:last-child,.legend span:last-child:before{background:#ffad3a}
+.legend{font-size:14px;gap:4px}
+hr{border:0;border-top:1px solid #e1e8f3;margin:20px 0}
+aside strong{float:right}
+h2{margin:0;font-size:28px;letter-spacing:-.04em}
+details{margin:10px 0;padding:0 24px}
+summary{font-weight:700;cursor:pointer;padding:18px 0}
+details p{margin:0 0 18px}
+#apply{margin-top:44px;padding:36px}
+ol{padding-left:22px}
+li{margin-bottom:8px}
+#apply p{padding:16px;background:#fff6e5;color:#734008;border-radius:10px}
+footer{padding:36px 0}
+@media(max-width:850px){
+.hero{flex-direction:column;align-items:stretch;padding:40px 0}
+aside{width:100%;padding:20px}
+nav{gap:12px;flex-wrap:wrap;height:auto;padding:14px 0;font-size:13px}
+nav strong{width:100%}
+details,#apply{padding:0 16px}
+#apply{padding-block:22px}
+.btn{padding:10px;font-size:14px}
+body{font-size:15px}
+h1{font-size:clamp(23px,6.6vw,34px)}
+.legend{font-size:12px}
+}

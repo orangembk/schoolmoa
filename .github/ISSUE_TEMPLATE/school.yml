@@ -1,0 +1,31 @@
+name: 학교 이용 신청
+description: 경남교육청 소속 초등학교의 이용 신청을 접수합니다.
+title: "[학교 신청] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **GitHub 계정명과 작성 내용이 인터넷에 공개됩니다.** 제목에 학교명만 추가하세요.
+        연락처, 실명, 명단, 비밀번호, 이수증 등 개인정보와 첨부파일을 올리지 마세요.
+        신청 후 이 이슈의 댓글에서 진행 상황을 확인하세요. 신청만으로 계정이 발급되지는 않습니다.
+  - type: input
+    id: region
+    attributes:
+      label: 경상남도 시·군
+      placeholder: 예) 창원시
+    validations:
+      required: true
+  - type: input
+    id: school
+    attributes:
+      label: 초등학교 정식 명칭
+      placeholder: 예) 가상초등학교
+    validations:
+      required: true
+  - type: checkboxes
+    id: check
+    attributes:
+      label: 신청 전 확인
+      options:
+        - label: 학교와 협의해 신청하며, 작성 내용이 공개된다는 점을 확인했습니다.
+          required: true
