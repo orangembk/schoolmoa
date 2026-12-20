@@ -281,7 +281,13 @@ async function login() {
           action("코드 복사", "copy"),
         ) +
         "학교" +
-        sel("school", ["가상가온초", "가상누리초"]) +
+        sel("school", [
+          "가상가온초",
+          "가상누리초",
+          "가상다온초",
+          "가상라온초",
+          "가상마루초",
+        ]) +
         "이름" +
         sel("name", [
           "가상교사1",
@@ -297,7 +303,7 @@ async function login() {
           "password",
           'required autocomplete=off placeholder="최초 로그인은 1234"',
         ) +
-        "<p>가상교사3~10은 가상관리자가 등록한 뒤 로그인할 수 있습니다.</p>",
+        "<p>가상가온초의 가상관리자가 총괄합니다. 가상다온초·가상라온초·가상마루초는 총괄 관리에서 추가한 뒤 이용하세요.</p>",
       "로그인",
     ) +
     "</section>";
@@ -1289,6 +1295,49 @@ function mountRoster() {
   };
 }
 function manage() {
+  if (page === "총괄 관리" && D.root) {
+    const remaining = ["가상다온초", "가상라온초", "가상마루초"].filter(
+      (name) => !D.schools.some((s) => s.name === name),
+    );
+    return (
+      card(
+        "<h3>등록 학교 " +
+          D.schools.length +
+          " / 5개교</h3><p>학교별 계정 수와 운영 상태만 표시합니다. 이용을 중지해도 자료는 유지됩니다.</p>" +
+          D.schools
+            .map((s) =>
+              item(
+                "<b>" +
+                  E(s.name) +
+                  "</b><p>계정 " +
+                  s.count +
+                  "명 · " +
+                  (s.disabled ? "이용 중지" : "운영 중") +
+                  "</p>",
+                s.name === D.school
+                  ? "현재 학교"
+                  : action(
+                      s.disabled ? "이용 재개" : "이용 중지",
+                      "toggleSchool",
+                      s.name,
+                    ),
+              ),
+            )
+            .join(""),
+      ) +
+      (remaining.length
+        ? card(
+            form(
+              "school",
+              "<h3>가상 학교 추가</h3>" +
+                sel("name", remaining, 'aria-label="추가할 학교"') +
+                "<p>새 학교에는 가상관리자 계정만 생성됩니다. 초기 번호는 1234입니다.</p>",
+              "학교 추가",
+            ),
+          )
+        : card("최대 5개교가 등록되었습니다."))
+    );
+  }
   return (
     card(
       row(
@@ -1305,7 +1354,17 @@ function manage() {
         D.users
           .map((u) =>
             item(
-              E(u.name) + (u.suspended ? " · 사용 중지" : ""),
+              E(u.name) +
+                "<p>" +
+                { root: "총괄 관리자", admin: "학교 관리자", staff: "교직원" }[
+                  u.role
+                ] +
+                (u.suspended
+                  ? " · 사용 중지"
+                  : u.files
+                    ? " · 원본 요청 가능"
+                    : " · 원본 요청 불가") +
+                "</p>",
               (u.role === "staff"
                 ? action(
                     u.suspended ? "계정 복구" : "계정 중지",
@@ -1700,11 +1759,19 @@ async function click(k, v) {
     page = k === "answer" ? "자료 제출" : "취합 결과";
   } else if (
     confirm(
-      k === "suspend"
-        ? "계정 상태를 변경할까요? 중지하면 로그인과 원본 권한이 해제되며 기록은 유지됩니다."
-        : k === "toggleRequest"
-          ? "제출 가능 상태를 변경할까요? 기존 응답은 유지됩니다."
-          : "변경하시겠습니까?",
+      k === "toggleSchool"
+        ? v +
+            (D.schools.find((s) => s.name === v).disabled
+              ? " 이용을 재개할까요?"
+              : " 이용을 중지할까요? 모든 계정은 다시 로그인해야 합니다.")
+        : k === "permission"
+          ? D.users.find((u) => u.id === v).name +
+            " 계정의 이수증 원본 요청 권한을 변경할까요?"
+          : k === "suspend"
+            ? "계정 상태를 변경할까요? 중지하면 로그인과 원본 권한이 해제되며 기록은 유지됩니다."
+            : k === "toggleRequest"
+              ? "제출 가능 상태를 변경할까요? 기존 응답은 유지됩니다."
+              : "변경하시겠습니까?",
     )
   )
     await api(k, { id: v, name: v });
@@ -1763,6 +1830,9 @@ async function submit(f) {
       window.scrollTo(0, 0);
       return;
     }
+  } else if (a === "school") {
+    if (!D.root || !confirm(p.name + "를 추가할까요?")) return;
+    await api("school", { name: p.name });
   } else if (a === "create") {
     if (p.type === "학생 조사") {
       const choices = data.getAll("choices");
