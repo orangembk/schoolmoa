@@ -218,7 +218,17 @@ function run_(db, a, p, session) {
       entries.splice(entries.indexOf(entry), 1);
       return;
     }
-    check_(p.name?.trim() && typeof p.room === "string", "이름을 확인하세요");
+    const [edit] = rosterRows_(
+      s,
+      student ? "kids" : "staff",
+      entry.year,
+      [student ? [p.room, p.no, p.name] : [p.name, p.job, p.room]],
+      false,
+      entry.id,
+    );
+    check_(!edit.error, edit.error);
+    if (student) [p.room, p.no, p.name] = edit.row;
+    else [p.name, p.job, p.room] = edit.row;
     check_(
       !linked || p.room === entry.room,
       "조사와 연결된 학급은 변경할 수 없습니다",
@@ -248,23 +258,21 @@ function run_(db, a, p, session) {
     entry.room = p.room;
     return;
   }
-  if (a === "staff" && admin) {
-    for (const [name, job, room, last] of p.rows)
-      account_(s, name, job, room, last, "staff");
-    return;
-  }
-  if (a === "kids" && admin) {
-    for (const [room, no, name] of p.rows) {
-      check_(
-        room &&
-          no &&
-          name &&
-          !s.kids.some(
-            (k) => k.year === p.year && k.room === room && String(k.no) === no,
-          ),
-        "학생 정보 누락 또는 번호 중복",
-      );
-      s.kids.push({ room, no, name, year: p.year, id: id_() });
+  if ((a === "staff" || a === "kids") && admin) {
+    check_(Array.isArray(p.rows) && p.rows.length > 0, "등록할 행이 없습니다");
+    check_(
+      a !== "kids" || (typeof p.year === "string" && /^20\d{2}$/.test(p.year)),
+      "학년도를 확인하세요",
+    );
+    const checked = rosterRows_(s, a, p.year, p.rows);
+    const bad = checked.findIndex((x) => x.error);
+    if (bad >= 0) check_(false, bad + 1 + "행 · " + checked[bad].error);
+    for (const { row } of checked) {
+      if (a === "staff") account_(s, ...row, "staff");
+      else {
+        const [room, no, name] = row;
+        s.kids.push({ room, no, name, year: p.year, id: id_() });
+      }
     }
     return;
   }

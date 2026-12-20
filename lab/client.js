@@ -283,7 +283,13 @@ async function login() {
         "학교" +
         sel("school", ["가상가온초", "가상누리초"]) +
         "이름" +
-        sel("name", ["가상교사1", "가상담당자", "가상관리자", "가상교사2"]) +
+        sel("name", [
+          "가상교사1",
+          "가상담당자",
+          "가상관리자",
+          "가상교사2",
+          ...Array.from({ length: 8 }, (_, i) => "가상교사" + (i + 3)),
+        ]) +
         field(
           "비밀번호",
           "pass",
@@ -291,7 +297,7 @@ async function login() {
           "password",
           'required autocomplete=off placeholder="최초 로그인은 1234"',
         ) +
-        "<p>계정마다 첫 로그인 시 연습용 비밀번호를 정합니다.</p>",
+        "<p>가상교사3~10은 가상관리자가 등록한 뒤 로그인할 수 있습니다.</p>",
       "로그인",
     ) +
     "</section>";
@@ -574,6 +580,7 @@ function render() {
     '</main><div class="mobile dock">' +
     dock +
     "</div></section>";
+  if ($("rosterPanel")) mountRoster();
   if ($("cert")) certificateSummary();
   if ($("board")) filterBoard();
   if ($("details")) details();
@@ -630,8 +637,8 @@ function details() {
     ][i] +
     "</h3><p>" +
     (i === 3
-      ? "가상교사1 · 단체복 사이즈와 점심 메뉴"
-      : "가상교사1과 가상교사2 중 활성 계정") +
+      ? "담임으로 지정된 가상교사 · 단체복 사이즈와 점심 메뉴"
+      : "등록된 가상교사 중 활성 계정") +
     " · 2026년</p>" +
     (i === 0 && D.me.files
       ? "<label><input type=checkbox name=original> 이수증 원본 요청</label>"
@@ -811,6 +818,431 @@ function results(r) {
   );
 }
 
+const labRoster = true;
+let rosterKind = "staff";
+function roster() {
+  return card('<div id="rosterPanel"></div>');
+}
+function mountRoster() {
+  const box = $("rosterPanel");
+  if (!box || !D.admin) return;
+  const student = rosterKind === "kids",
+    pupils = D.kids.filter((x) => x.year === year);
+  const list = student ? pupils : D.users;
+  const headers = student
+    ? ["학급", "번호", "이름"]
+    : [
+        "이름",
+        "직종",
+        "담당 학급",
+        labRoster ? "초기 번호" : "전화번호 끝 4자리",
+      ];
+  const examples = student
+    ? [
+        ["2-1", "1", "예시학생4"],
+        ["2-1", "2", "예시학생5"],
+      ]
+    : [
+        ["가상교사3", "교원", "2-1", "1234"],
+        ["가상교사4", "일반직", "", "1234"],
+      ];
+  const title = student ? "학생" : "교직원";
+  const button = (key, label, style = "", id = "") =>
+    '<button type="button" data-r="' +
+    key +
+    '" data-id="' +
+    E(id) +
+    '" class="' +
+    style +
+    '">' +
+    label +
+    "</button>";
+  const input = (key, label, value = "", attrs = "") =>
+    "<label>" +
+    label +
+    '<input id="ro-' +
+    key +
+    '" value="' +
+    E(value) +
+    '" ' +
+    attrs +
+    "></label>";
+  box.innerHTML =
+    row("<h3>명단 관리</h3>", "<small>" + year + "학년도</small>") +
+    '<div class="ro-tabs">' +
+    button("staff", "교직원 " + D.users.length + "명", student ? "" : "blue") +
+    button("kids", "학생 " + pupils.length + "명", student ? "blue" : "") +
+    "</div>" +
+    '<div class="ro-tools">' +
+    button("add", "+ 한 명 등록", "blue") +
+    button("import", "일괄 등록") +
+    button("export", "명단 엑셀 ↓") +
+    "</div>" +
+    '<div id="ro-editor" hidden></div><div class="ro-filters"><input id="ro-search" type=search placeholder="이름 검색" aria-label="이름 검색">' +
+    sel(
+      "ro-filter",
+      [
+        student ? "전체 학급" : "전체 직종",
+        ...new Set(
+          list
+            .map((x) => (student ? x.room : x.job))
+            .filter(Boolean)
+            .sort((a, b) => a.localeCompare(b, "ko", { numeric: true })),
+        ),
+      ],
+      'aria-label="명단 필터"',
+    ) +
+    '</div><div id="ro-summary" role="status"></div><div id="ro-list"></div>';
+  const editor = $("ro-editor");
+  const notice = labRoster
+    ? student
+      ? "예시학생1~60만 입력하세요. 학교당 최대 60명입니다."
+      : "가상교사1~10만 등록할 수 있습니다. 초기 번호는 1234입니다. 담당 학급은 담임만 입력하세요."
+    : "";
+  function filtered() {
+    const q = $("ro-search").value.trim(),
+      filter = $("ro-filter");
+    return list
+      .filter(
+        (x) =>
+          x.name.includes(q) &&
+          (!filter.selectedIndex ||
+            filter.value === (student ? x.room : x.job)),
+      )
+      .sort((a, b) =>
+        student
+          ? a.room.localeCompare(b.room, "ko", { numeric: true }) ||
+            Number(a.no) - Number(b.no)
+          : a.name.localeCompare(b.name, "ko", { numeric: true }),
+      );
+  }
+  function draw() {
+    const rows = filtered();
+    $("ro-summary").textContent =
+      rows.length + "명 표시 · 전체 " + list.length + "명";
+    $("ro-list").innerHTML =
+      rows
+        .map((x) =>
+          item(
+            "<b>" +
+              E(x.name) +
+              "</b><p>" +
+              E(
+                student
+                  ? x.room + " · " + x.no + "번"
+                  : [
+                      x.job,
+                      x.room,
+                      x.suspended ? "사용 중지" : "",
+                      x.role === "staff" ? "" : "관리자",
+                    ]
+                      .filter(Boolean)
+                      .join(" · "),
+              ) +
+              "</p>",
+            (student || x.role === "staff"
+              ? button("edit", "수정", "link", x.id)
+              : "") + (student ? button("remove", "삭제", "link", x.id) : ""),
+          ),
+        )
+        .join("") || "<p>표시할 명단이 없습니다.</p>";
+  }
+  draw();
+  function open(content) {
+    editor.innerHTML =
+      row(
+        "<b>" + title + " " + content.heading + "</b>",
+        button("cancel", "닫기", "link"),
+      ) +
+      "<p>" +
+      E(notice) +
+      "</p>" +
+      content.body +
+      '<div id="ro-error" role="alert"></div>';
+    editor.hidden = false;
+    editor.scrollIntoView({ block: "nearest" });
+  }
+  let target = null;
+  function single(x) {
+    target = x;
+    const room = input(
+      "room",
+      student ? "학급" : "담당 학급 (선택)",
+      x?.room,
+      'placeholder="예시 2-1"',
+    );
+    const name = input(
+      "name",
+      "이름",
+      x?.name,
+      labRoster && x && !student ? "readonly" : "",
+    );
+    const jobs = [
+      ...new Set([
+        "교원",
+        "일반직",
+        "교육공무직",
+        ...(labRoster ? [] : ["교사", "기타", x?.job].filter(Boolean)),
+      ]),
+    ];
+    open({
+      heading: x ? "수정" : "등록",
+      body:
+        (student
+          ? room + input("no", "번호", x?.no, 'inputmode="numeric"') + name
+          : name +
+            "<label>직종" +
+            sel("ro-job", jobs) +
+            "</label>" +
+            room +
+            (x
+              ? ""
+              : input(
+                  "last",
+                  headers[3],
+                  labRoster ? "1234" : "",
+                  labRoster
+                    ? "readonly"
+                    : 'inputmode="numeric" maxlength="4" autocomplete="off"',
+                ))) + button("save", x ? "변경 저장" : "등록", "blue wide"),
+    });
+    if (x && !student) $("ro-job").value = x.job;
+    if (!x && labRoster) {
+      const names = new Set(list.map((person) => person.name));
+      const prefix = student ? "예시학생" : "가상교사";
+      for (let i = 1; i <= (student ? 60 : 10); i++)
+        if (!names.has(prefix + i)) {
+          $("ro-name").value = prefix + i;
+          break;
+        }
+    }
+  }
+  function bulk() {
+    open({
+      heading: "일괄 등록",
+      body:
+        '<p>첫 시트를 불러오거나 엑셀에서 복사한 행을 붙여넣으세요. 양식의 예시 행은 교체해 주세요.</p><div class="ro-tools">' +
+        button("template", "엑셀 양식 ↓") +
+        button("example", "예시 채우기") +
+        '</div><input id="ro-file" type=file accept=".xlsx" aria-label="엑셀 파일 선택"><b>' +
+        headers.join(" / ") +
+        '</b><textarea id="ro-rows" aria-label="명단 붙여넣기" placeholder="탭으로 구분한 값을 붙여넣으세요"></textarea><div id="ro-preview"></div>' +
+        button("commit", "확인 후 등록", "blue wide"),
+    });
+    preview();
+  }
+  function preview() {
+    const lines = $("ro-rows")
+      .value.split(/\r?\n/)
+      .filter((x) => x.trim())
+      .map((x) => x.split("\t"));
+    if (lines[0]?.map((x) => x.trim()).join("|") === headers.join("|"))
+      lines.shift();
+    const checked = rosterRows_(D, rosterKind, year, lines, labRoster);
+    const errors = checked.filter((x) => x.error).length;
+    $("ro-preview").innerHTML =
+      "<b>미리보기 · " +
+      lines.length +
+      "명 / 오류 " +
+      errors +
+      '건</b><div class="ro-scroll">' +
+      checked
+        .map(
+          ({ row, error }, i) =>
+            '<p class="' +
+            (error ? "ro-bad" : "") +
+            '">' +
+            (i + 1) +
+            "행　" +
+            E(row.slice(0, 3).join(" · ")) +
+            (error ? " — " + E(error) : "") +
+            "</p>",
+        )
+        .join("") +
+      "</div>";
+    $("ro-error").textContent = errors
+      ? "오류가 있는 행을 수정하면 등록할 수 있습니다."
+      : "";
+    editor.querySelector("[data-r=commit]").disabled =
+      !!errors || !lines.length;
+    return errors ? [] : checked.map((x) => x.row);
+  }
+  async function workbook(template) {
+    const book = new ExcelJS.Workbook(),
+      sheet = book.addWorksheet(title);
+    const fields =
+      template || student ? headers : [...headers.slice(0, 3), "상태"];
+    const data = template
+      ? examples
+      : filtered().map((x) =>
+          student
+            ? [x.room, x.no, x.name]
+            : [x.name, x.job, x.room, x.suspended ? "사용 중지" : "활성"],
+        );
+    sheet.addRows([fields, ...data]);
+    sheet.columns.forEach((c) => {
+      c.width = 23;
+      c.numFmt = "@";
+    });
+    sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+    sheet.getRow(1).eachCell(
+      (c) =>
+        (c.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: "FF245EEA" },
+        }),
+    );
+    sheet.views = [{ state: "frozen", ySplit: 1 }];
+    download(
+      new Blob([await book.xlsx.writeBuffer()]),
+      D.school +
+        "_" +
+        year +
+        "_" +
+        title +
+        (template ? "_양식" : "_명단") +
+        ".xlsx",
+    );
+  }
+  async function importSheet(file) {
+    if (!file) return;
+    const area = $("ro-rows");
+    area.value = "";
+    preview();
+    if (!/\.xlsx$/i.test(file.name) || file.size > 5000000)
+      throw Error("5MB 이하의 xlsx 파일을 선택하세요.");
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(await file.arrayBuffer());
+    const sheet = book.worksheets[0],
+      lines = [];
+    if (!sheet || sheet.rowCount > 5001 || sheet.columnCount > 30)
+      throw Error("첫 시트의 범위를 확인하세요.");
+    sheet.eachRow((r) => {
+      const values = Array.from(
+        { length: Math.max(headers.length, r.cellCount) },
+        (_, i) => {
+          const c = r.getCell(i + 1);
+          if (
+            c.formula ||
+            c.type === ExcelJS.ValueType.Formula ||
+            c.value instanceof Date ||
+            /[\t\r\n]/.test(c.text)
+          )
+            throw Error(
+              r.number + "행 · 수식, 날짜, 줄바꿈 대신 텍스트를 입력하세요.",
+            );
+          return !student &&
+            i === 3 &&
+            typeof c.value === "number" &&
+            /^\d{1,4}$/.test(c.text)
+            ? c.text.padStart(4, "0")
+            : c.text;
+        },
+      );
+      while (values.length > headers.length && !values.at(-1)) values.pop();
+      lines.push(values.join("\t"));
+    });
+    if (area.isConnected) {
+      area.value = lines.join("\n");
+      preview();
+    }
+  }
+  function fail(e) {
+    if (
+      box.isConnected &&
+      $("ro-error") &&
+      !editor.hidden &&
+      !String(e).includes("다시 로그인")
+    )
+      $("ro-error").textContent = e.message || "입력 내용을 확인하세요.";
+    else err(e);
+  }
+  box.oninput = (e) => {
+    if (e.target.id === "ro-search") draw();
+    if (e.target.id === "ro-rows") preview();
+  };
+  box.onchange = (e) => {
+    if (e.target.id === "ro-filter") draw();
+    if (e.target.id === "ro-file") {
+      const file = e.target.files[0];
+      if (!file) return;
+      e.target.value = "";
+      editor.inert = true;
+      importSheet(file)
+        .catch(fail)
+        .finally(() => {
+          editor.inert = false;
+        });
+    }
+  };
+  async function run(key, id) {
+    if (key === "staff" || key === "kids") {
+      rosterKind = key;
+      return mountRoster();
+    }
+    if (key === "cancel") {
+      editor.hidden = true;
+      editor.innerHTML = "";
+      return;
+    }
+    if (key === "import") return bulk();
+    if (key === "template" || key === "export")
+      return workbook(key === "template");
+    if (key === "example") {
+      $("ro-rows").value = examples.map((r) => r.join("\t")).join("\n");
+      return preview();
+    }
+    const x = list.find((x) => x.id === id);
+    if (key === "add" || key === "edit") return single(x);
+    if (key === "remove") {
+      if (!confirm(x.name + " 학생을 삭제할까요?")) return;
+      await api("roster", { target: "student", id, remove: true });
+    } else if (key === "commit") {
+      const rows = preview();
+      if (
+        !rows.length ||
+        !confirm(title + " " + rows.length + "명을 등록할까요?")
+      )
+        return;
+      await api(rosterKind, { year, rows });
+    } else if (key === "save") {
+      const val = (id) => $("ro-" + id).value.trim();
+      const row = student
+        ? [val("room"), val("no"), val("name")]
+        : [
+            val("name"),
+            val("job"),
+            val("room"),
+            ...(target ? [] : [val("last")]),
+          ];
+      const [check] = rosterRows_(
+        D,
+        rosterKind,
+        year,
+        [row],
+        labRoster,
+        target?.id,
+      );
+      if (check.error) throw Error(check.error);
+      if (target)
+        await api("roster", {
+          target: student ? "student" : "staff",
+          id: target.id,
+          name: val("name"),
+          room: val("room"),
+          ...(student ? { no: val("no") } : { job: val("job") }),
+        });
+      else await api(rosterKind, { year, rows: [check.row] });
+    } else return;
+    await refresh();
+    $("ro-summary").textContent = "저장 완료 · " + $("ro-summary").textContent;
+  }
+  box.onclick = (e) => {
+    const b = e.target.closest("[data-r]");
+    if (b && !busy) run(b.dataset.r, b.dataset.id).catch(fail);
+  };
+}
 function manage() {
   return (
     card(
@@ -822,6 +1254,7 @@ function manage() {
         ),
       ) + "<p>개인 기록과 요청 결과에는 영향이 없습니다.</p>",
     ) +
+    roster() +
     card(
       "<h3>계정 및 이수증 원본 권한</h3>" +
         D.users
