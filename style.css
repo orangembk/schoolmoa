@@ -264,6 +264,25 @@ article .row {
   background: none;
   padding: 8px;
 }
+.cert-upload {
+  margin-top: 16px;
+  min-height: 50px;
+  font-size: 17px;
+}
+.cert-upload:hover {
+  background: #194ecb;
+  color: white;
+}
+.link.incomplete-response {
+  display: block;
+  margin: 6px auto 0;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: normal;
+  color: #52647e;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .mobile {
   display: none;
 }

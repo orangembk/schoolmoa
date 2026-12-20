@@ -554,14 +554,13 @@ function answer(r) {
       E(r.keys.join(", ")) +
       "</p>" +
       r.hits.map((c) => item(E(c.title), "자료 일치")).join("") +
-      go("이수증 등록") +
+      go("이수증 등록", "이수증 등록", "blue wide cert-upload") +
       (r.hits.length
         ? ""
-        : form(
-            "submitAnswer",
-            "<input name=value type=hidden value=미이수>",
-            r.answer ? "미이수로 응답함" : "미이수로 응답",
-          ))
+        : '<form id="submitAnswer"><input name="value" type="hidden" value="미이수">' +
+          '<button type="submit" class="link incomplete-response">' +
+          (r.answer ? "미이수로 응답함" : "미이수로 응답") +
+          "</button></form>")
     );
   return form(
     "submitAnswer",
