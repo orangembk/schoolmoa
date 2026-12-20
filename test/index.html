@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'"
+    />
+    <title>학교모아 · 가상 학교 테스트</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="../style.css" />
+    <script defer src="../vendor/exceljs.min.js"></script>
+    <script defer src="../vendor/jszip.min.js"></script>
+    <script defer src="../survey.js"></script>
+    <script defer src="client.js"></script>
+    <style>
+      .login label {
+        display: block;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        font: inherit;
+      }
+      .login form {
+        padding: 24px 0;
+      }
+      .login h1 {
+        margin-bottom: 6px;
+      }
+      .login p {
+        line-height: 1.6;
+      }
+      .login input[readonly] {
+        background: #f5f8fc;
+      }
+      #busy:not([hidden]) {
+        animation: loading 1.4s ease-in-out infinite alternate;
+        transform-origin: left;
+      }
+      @keyframes loading {
+        from {
+          transform: scaleX(0.15);
+        }
+        to {
+          transform: scaleX(1);
+        }
+      }
+      @media (max-width: 700px) {
+        .login form {
+          padding-top: 0;
+        }
+        .hero svg {
+          height: 108px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="busy" hidden></div>
+    <div id="app"></div>
+  </body>
+</html>
