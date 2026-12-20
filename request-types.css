@@ -1,0 +1,44 @@
+.request-types {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:10px;
+  margin:8px 0 20px;
+}
+#create .request-types label {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:48px;
+  margin:0;
+  padding:8px 4px;
+  border:1px solid #cdd8e9;
+  border-radius:10px;
+  background:white;
+  color:#364d6c;
+  font-size:15px;
+  font-weight:500;
+  cursor:pointer;
+  word-break:keep-all;
+}
+#create .request-types input {
+  width:17px;
+  height:17px;
+  margin:0;
+  padding:0;
+  flex:none;
+  accent-color:#245eea;
+  cursor:pointer;
+}
+#create .request-types label:hover {border-color:#7797dc}
+#create .request-types label:has(:checked) {
+  background:#edf4ff;
+  border-color:#245eea;
+  color:#1649bc;
+  font-weight:700;
+}
+#create .request-types label:has(:focus-visible) {outline:2px solid #245eea;outline-offset:2px}
+@media(max-width:700px){
+  .request-types {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #create .request-types label {font-size:14px;gap:5px}
+}
