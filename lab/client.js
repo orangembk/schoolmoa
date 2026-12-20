@@ -382,6 +382,8 @@ function outbox() {
             "<b>" +
               E(r.title) +
               "</b><p>" +
+              E(r.due) +
+              "까지 · " +
               n +
               " / " +
               r.rows.length +
@@ -507,14 +509,17 @@ function render() {
       body = card(
         form(
           "create",
-          "요청 유형" +
+          "<p>가상 자료로만 연습하세요. 실제 이름이나 연락처는 입력하지 마세요.</p>요청 유형" +
             sel("type", [
               "연수 조사",
               "파일 제출",
               "교직원 조사",
               "학생 조사",
             ]) +
-            "<div id=details></div><p>연습용 요청은 유형별로 한 번씩 만들 수 있습니다. 마감 후 다시 열 수 있습니다.</p>",
+            field("요청 제목", "title") +
+            "<div id=details></div>" +
+            field("제출 마감일", "due", "", "date") +
+            "<p>보낸 요청에서 직접 제출을 마감하거나 다시 열 수 있습니다.</p><div id=targets></div><br>",
           "요청 만들기",
         ),
       );
@@ -626,23 +631,60 @@ function filterBoard() {
   );
 }
 function details() {
-  const i = $("type").selectedIndex;
+  const student = $("type").value === "학생 조사";
+  const users = activeUsers().filter((u) => !student || u.room);
+  const el = $("targets");
+  el.innerHTML =
+    "<h3>제출 대상" +
+    (student ? " · 담임만" : "") +
+    ' <span id="selected"></span></h3><button type="button" class="link">전체 선택</button> <button type="button" class="link">전체 해제</button>' +
+    users
+      .map(
+        (u) =>
+          '<label style="display:block;padding:6px"><input type="checkbox" checked name="target" value="' +
+          E(u.id) +
+          '"> ' +
+          E([u.name, u.job, u.room].filter(Boolean).join(" · ")) +
+          "</label>",
+      )
+      .join("");
+  const update = () => {
+    $("selected").textContent =
+      el.querySelectorAll("input:checked").length + " / " + users.length + "명";
+  };
+  el.querySelectorAll("button").forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        el.querySelectorAll("input").forEach((x) => (x.checked = !i));
+        update();
+      }),
+  );
+  el.onchange = update;
+  update();
+
+  const t = $("type").value;
   $("details").innerHTML =
-    "<h3>" +
-    [
-      "응급처치 이수 확인",
-      "학년별 평가계획",
-      "교직원 점심 메뉴",
-      "체험학습 준비 조사",
-    ][i] +
-    "</h3><p>" +
-    (i === 3
-      ? "담임으로 지정된 가상교사 · 단체복 사이즈와 점심 메뉴"
-      : "등록된 가상교사 중 활성 계정") +
-    " · 2026년</p>" +
-    (i === 0 && D.me.files
-      ? "<label><input type=checkbox name=original> 이수증 원본 요청</label>"
-      : "");
+    t === "연수 조사"
+      ? field("검색어 (쉼표 구분, 하나 이상 일치)", "keys") +
+        field("이수 시작", "start", year + "-01-01", "date") +
+        field("이수 종료", "end", year + "-12-31", "date") +
+        (D.me.files ? "<input type=checkbox name=original>원본 요청" : "")
+      : t === "파일 제출"
+        ? "<p>연습용 평가계획 PDF로 제출을 시험합니다.</p>"
+        : t === "학생 조사"
+          ? "<p>질문은 최대 10개, 선택지는 질문마다 최대 25개까지 입력하세요.</p><div id=questions>" +
+            questionForm() +
+            "</div>" +
+            action("＋ 질문 추가", "addQuestion")
+          : field("선택지 (쉼표 구분)", "options");
+}
+
+function questionForm() {
+  return (
+    '<fieldset>질문<input name="question" required placeholder="예: 옷 사이즈">선택지 (쉼표 구분)<input name="choices" required placeholder="130, 140, 150">' +
+    action("질문 삭제", "removeQuestion") +
+    "</fieldset>"
+  );
 }
 function answer(r) {
   if (r.type === "학생 조사") {
@@ -1702,11 +1744,50 @@ async function submit(f) {
       return;
     }
   } else if (a === "create") {
-    await api("new", { type: p.type, original: !!p.original });
+    if (p.type === "학생 조사") {
+      const choices = data.getAll("choices");
+      p.questions = data.getAll("question").map((label, i) => ({
+        label: label.trim(),
+        choices: split(choices[i]),
+      }));
+      p.options = choices[0];
+    }
+    Object.assign(p, {
+      targets: data.getAll("target"),
+      year,
+      keys: split(p.keys || ""),
+      options: split(p.options || ""),
+      original: !!p.original,
+      start: p.start || "",
+      end: p.end || "",
+    });
+    if (
+      p.type === "연수 조사" &&
+      !confirm(
+        "기등록 자료 일치 " +
+          (await api("preview", p)) +
+          "명입니다. 요청을 생성할까요?",
+      )
+    )
+      return;
+    await api("new", p);
     page = "보낸 요청";
   } else if (a === "submitAnswer") {
-    await api("answer", { id: rid, value: p.value || "" });
+    await api("answer", {
+      id: rid,
+      value: p.value || "",
+      file: p.upload ? await loadFile(p.upload) : null,
+    });
     page = "받은 요청";
+  } else {
+    if (p.rows)
+      p.rows = p.rows
+        .trim()
+        .split(/\r?\n/)
+        .map((x) => x.split("\t").map((v) => v.trim()));
+    await api(a, { ...p, year });
+    if (["staff", "school"].includes(a))
+      alert("등록 완료. 첫 로그인에는 전화번호 끝 4자리를 사용하세요.");
   }
   await refresh();
   window.scrollTo(0, 0);
