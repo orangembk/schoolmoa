@@ -136,7 +136,7 @@ async function login() {
           "password",
           'readonly autocomplete="off"',
         ) +
-        "<p>비밀번호는 자동 입력됩니다. 가상교사1로 응답하고 가상담당자로 바꿔 결과를 확인하세요.</p>",
+        "<p>비밀번호는 자동 입력됩니다. 가상교사1로 응답하고 가상담당자로 바꿔 결과를 확인하세요.</p><p><a href=../practice/>계정 관리·파일 제출 연습하기 →</a></p>",
       "로그인",
     ) +
     "</section>";
