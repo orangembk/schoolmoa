@@ -3,35 +3,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>학교모아 · 비밀번호 자동 초기화 업데이트</title>
+<title>학교모아 · 일반 로그인과 총괄 로그인 함께 사용</title>
 <link rel="stylesheet" href="../home.css">
 <style>main{max-width:760px;padding:32px 0}button{border:0;font:inherit;cursor:pointer}textarea{display:block;width:100%;height:180px}li{margin-bottom:12px}article{padding:20px;margin:18px 0;background:white;border:1px solid #dde6f5;border-radius:16px}h3{margin-top:0}output{display:block;font-weight:600;margin-top:10px}</style>
 <main>
 <b>학교모아 · 총괄 관리자용 안내</b>
-<h2>비밀번호 자동 초기화 업데이트</h2>
-<p>기존 <a href="https://script.google.com/home" target="_blank" rel="noopener">학교모아 Apps Script 프로젝트</a>에서 Code.gs를 백업하세요. 두 배포가 같은 프로젝트를 사용하므로 아래 순서대로 하나씩 저장하고 배포하세요. 기존 주소와 접근 권한은 유지합니다.</p>
+<h2>일반 로그인과 총괄 로그인 함께 사용</h2>
+<p>이번 업데이트는 <b>교직원용 공개 배포 한 개</b>에만 적용하세요. 총괄 관리자용 비공개 배포는 그대로 유지하세요.</p>
+<p>일반 로그인에서는 기존 계정의 학교모아 비밀번호로 소속 학교만 관리합니다. 전체 학교 관리와 총괄 계정 비밀번호 변경에는 기존 Google 인증이 필요합니다.</p>
 <article>
-<h3>1. 총괄 관리자용 · 나만</h3>
+<h3>교직원용 · 모든 사용자</h3>
 <ol>
-<li>아래 총괄 관리자용 코드를 복사해 Code.gs 전체를 교체하고 저장하세요.</li>
-<li>배포 → 배포 관리에서 주소가 <b>CIY2Ew9/exec</b>로 끝나는 기존 비공개 배포를 선택하세요.</li>
-<li>연필 → 새 버전 → 액세스 권한 <b>나만</b> 확인 → 배포. 이 코드를 모든 사용자에게 공개하지 마세요.</li>
-</ol>
-<button class="btn" data-file="Owner.gs.txt">총괄 관리자용 코드 복사</button>
-<a class="btn light" href="Owner.gs.txt">원문 보기</a><output></output>
-</article>
-<article>
-<h3>2. 교직원용 · 모든 사용자</h3>
-<ol>
-<li>이번에는 아래 교직원용 코드로 같은 Code.gs 전체를 다시 교체하고 저장하세요. 1단계에서 배포한 버전은 유지됩니다.</li>
+<li>아래 코드를 복사하고 <a href="https://script.google.com/home" target="_blank" rel="noopener">학교모아 Apps Script 프로젝트</a>에서 Code.gs를 백업한 뒤 전체 교체하고 저장하세요.</li>
 <li>배포 → 배포 관리에서 주소가 <b>PRIOtcHfV/exec</b>로 끝나는 기존 교직원용 배포를 선택하세요.</li>
 <li>연필 → 새 버전 → 액세스 권한 <b>모든 사용자</b> 확인 → 배포.</li>
 </ol>
 <button class="btn" data-file="Code.gs.txt">교직원용 코드 복사</button>
 <a class="btn light" href="Code.gs.txt">원문 보기</a><output></output>
 </article>
-<p>두 배포를 마치면 학교모아를 새로고침하고 다시 로그인하세요. 학교 관리에서 ‘비밀번호 초기화’를 누르고 확인하면 기존 로그인이 종료됩니다. ‘초기번호 등록’이 표시되는 기존 계정만 전화번호 끝 네 자리를 한 번 등록하세요.</p>
-<p>이름과 전화번호 끝 네 자리를 아는 사람이 먼저 로그인할 수 있습니다. 본인 요청을 확인하고 초기화 직후 새 비밀번호를 설정하도록 안내하세요.</p>
+<p>배포 주소를 열면 ‘학교 관리자 겸용’이 표시됩니다. <a href="../">교직원 로그인</a>에서 기존 학교모아 비밀번호를 사용하세요. 계정을 추가로 등록할 필요가 없습니다.</p>
+<details><summary>이전 업데이트 · 비밀번호 자동 초기화</summary>
+<p>비밀번호 자동 초기화에 필요한 비공개 배포용 별도 코드입니다. 공개 배포에 사용하지 마세요.</p>
+<button class="btn" data-file="Owner.gs.txt">총괄 관리자용 코드 복사</button><output></output></details>
 </main>
 <script>
 for(const button of document.querySelectorAll('button')){

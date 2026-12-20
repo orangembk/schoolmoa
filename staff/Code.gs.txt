@@ -106,25 +106,32 @@ function account_(s, name, job, room, last, role) {
 function savedPin_(u) {
   return u.resetHash || (u.first && u.initialPin ? u.password : null);
 }
+// The private deployment owns the "session" namespace. Never share tickets.
+const staffSessionPrefix_ = "staff-session:";
+function staffAllowed_(db, user) {
+  if (!user || user.suspended) return false;
+  if (user.role !== "root") return ["staff","admin"].includes(user.role);
+  // Match the private portal's single existing owner, never a supplied name.
+  return !user.first && db.schools.flatMap(s => s.users).filter(u => u.role === "root").length === 1;
+}
 function run_(db, a, p, session) {
   const schools = db.schools,
     s = schools.find((x) => x.name === session.school);
   const me = s?.users.find((x) => x.id === session.id);
   check_(
-    me &&
-      !me.suspended &&
+    staffAllowed_(db, me) &&
       me.password === session.version &&
       me.revision === session.revision &&
       !s.disabled,
     "다시 로그인하세요",
   );
-  const admin = ["root", "admin"].includes(me.role),
-    root = me.role === "root";
+  const admin = ["root", "admin"].includes(me.role);
   const own = s.certs.filter((c) => c.owner === me.id);
   const q = s.requests.find((r) => r.id === p.id);
   const kids = s.kids.filter((k) => k.room === me.room && me.room);
   const canRead = me.files === true;
   function publicUser({ id, name, job, room, role, files, suspended }) {
+    if (id === me.id && role === "root") role = "admin";
     return { id, name, job: job === "교사" ? "교원" : job, room, role, files, suspended };
   }
   function meta({ file, fingerprint, owner, ...c }) {
@@ -185,14 +192,9 @@ function run_(db, a, p, session) {
       school: s.name,
       me: publicUser(me),
       admin,
-      root,
-      schools: root
-        ? schools.map((x) => ({
-            name: x.name,
-            count: x.users.length,
-            disabled: x.disabled,
-          }))
-        : [],
+      root: false,
+      ownerSchoolMode: me.role === "root",
+      schools: [],
       open: s.open,
       users: s.users.map(u => {
         const item = publicUser(u);
@@ -228,21 +230,6 @@ function run_(db, a, p, session) {
           };
         }),
     };
-  if (a === "school" && root) {
-    check_(
-      p.name && schools.length < 5 && !schools.some((x) => x.name === p.name),
-      "학교명 중복 또는 5개교 초과",
-    );
-    const x = school_(p.name);
-    schools.push(x);
-    return account_(x, p.manager, "관리자", "", p.last, "admin");
-  }
-  if (a === "toggleSchool" && root) {
-    const x = schools.find((x) => x.name === p.name);
-    check_(x && x !== s);
-    x.disabled = !x.disabled;
-    return;
-  }
   if (a === "visibility" && admin) {
     s.open = !s.open;
     return;
@@ -287,7 +274,7 @@ function run_(db, a, p, session) {
     const student = p.target === "student",
       entries = student ? s.kids : s.users;
     const entry = entries.find((x) => x.id === p.id);
-    check_(entry && (student || entry.role === "staff" || entry === me));
+    check_(entry && (student || entry.role === "staff" || (entry === me && me.role !== "root")));
     const linked = student
       ? s.requests.some((r) =>
           Object.values(r.answers).some(
@@ -508,7 +495,7 @@ function run_(db, a, p, session) {
 }
 
 function doGet() {
-  return HtmlService.createHtmlOutput('<a target="_top" href="https://orangembk.github.io/schoolmoa/">학교모아 교직원 로그인</a>');
+  return HtmlService.createHtmlOutput('<a target="_top" href="https://orangembk.github.io/schoolmoa/">학교모아 교직원 로그인</a> · 학교 관리자 겸용');
 }
 function doPost(e) {
   let result;
@@ -612,9 +599,9 @@ function staffApi_(a, p, token) {
 
     const cache=CacheService.getScriptCache();
     if(a!=="schools" && a!=="login"){
-      const ticket=JSON.parse(cache.get("session"+token)||"null");
+      const ticket=JSON.parse(cache.get(staffSessionPrefix_ + token)||"null");
       const user=db.schools.find(s=>s.name===ticket?.school && !s.disabled)?.users.find(u=>u.id===ticket?.id);
-      check_(ticket && user && ["staff","admin"].includes(user.role),"다시 로그인하세요");
+      check_(ticket && staffAllowed_(db,user),"다시 로그인하세요");
     }
     return dispatch_(
       db,
@@ -637,8 +624,8 @@ function dispatch_(db, cache, commit, a, p, token) {
     const u = db.schools
       .find((s) => s.name === p.school && !s.disabled)
       ?.users.find((x) => x.name === p.name);
-    check_(u && ["admin","staff"].includes(u.role) && !u.suspended, "로그인 정보를 확인하세요");
-    const key = "tries" + u.id,
+    check_(staffAllowed_(db,u), "로그인 정보를 확인하세요");
+    const key = (u.role === "root" ? "staff-tries:" : "tries") + u.id,
       n = Number(cache.get(key) || 0);
     check_(n < 6, "15분 후 다시 시도하세요");
     cache.put(key, String(n + 1), 900);
@@ -663,7 +650,7 @@ function dispatch_(db, cache, commit, a, p, token) {
     cache.remove(key);
     token = id_() + id_();
     cache.put(
-      "session" + token,
+      staffSessionPrefix_ + token,
       JSON.stringify({
         school: p.school,
         id: u.id,
@@ -674,7 +661,7 @@ function dispatch_(db, cache, commit, a, p, token) {
     );
     return token;
   }
-  const key = "session" + token,
+  const key = staffSessionPrefix_ + token,
     session = JSON.parse(cache.get(key) || "null");
   check_(session, "다시 로그인하세요");
   if (a === "logout") {
@@ -685,6 +672,7 @@ function dispatch_(db, cache, commit, a, p, token) {
     const u = db.schools
       .find((s) => s.name === session.school && !s.disabled)
       ?.users.find((x) => x.id === session.id);
+    check_(u && u.role !== "root", "비밀번호는 총괄 관리자 페이지에서 변경하세요.");
     check_(
       u &&
         !u.suspended &&

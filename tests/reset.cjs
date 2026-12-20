@@ -10,7 +10,7 @@ for(const file of ['Owner','Code']){
  const run=(a,u,extra={})=>ctx.run_(db,a,{id:u.id,...extra},session);
  const login=(u,pass,next)=>ctx.dispatch_(db,cache,()=>{},'login',{school:s.name,name:u.name,pass,next},'');
  const key=login(user,'0031','example-01234');
- const prev=JSON.parse(store.get('session'+key));
+ const prev=JSON.parse(store.get((file==='Owner'?'session':'staff-session:')+key));
  const view=run('view',user);
  assert(!JSON.stringify(view).includes(user.resetHash));
  assert.throws(()=>run('reset',root));

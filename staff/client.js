@@ -171,7 +171,7 @@ const nav = () => [
   "자료함",
   ...(D.admin ? ["학교 관리"] : []),
   ...(D.root ? ["총괄 관리"] : []),
-  ...(mock ? [] : ["비밀번호 변경"]),
+  ...(mock || D.ownerSchoolMode ? [] : ["비밀번호 변경"]),
   "로그아웃",
 ];
 const list = () =>
@@ -426,7 +426,7 @@ function render() {
     ) +
     "<div class=desktop>" +
     E(D.me.name) +
-    '</div></header><div class=lab>교직원 전용 · 공용 기기에서는 사용 후 로그아웃해 주세요.</div><div class="row heading"><div><h1>' +
+    '</div></header><div class=lab>' + (D.ownerSchoolMode ? '학교 관리자 · 전체 학교 관리와 비밀번호 변경은 <a href="admin.html">총괄 관리자 로그인</a>에서 가능합니다.' : '교직원 전용') + ' · 공용 기기에서는 사용 후 로그아웃해 주세요.</div><div class="row heading"><div><h1>' +
     (home ? E(D.me.name) + " 선생님, 안녕하세요" : page) +
     "</h1>" +
     (home
