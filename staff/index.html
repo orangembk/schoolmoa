@@ -3,35 +3,52 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>학교모아 · 교직원용 서버 업데이트</title>
+<title>학교모아 · 비밀번호 자동 초기화 업데이트</title>
 <link rel="stylesheet" href="../home.css">
-<style>main{max-width:760px;padding:32px 0}button{border:0;font:inherit;cursor:pointer}textarea{display:block;width:100%;height:180px}li{margin-bottom:14px}#status{font-weight:600}</style>
+<style>main{max-width:760px;padding:32px 0}button{border:0;font:inherit;cursor:pointer}textarea{display:block;width:100%;height:180px}li{margin-bottom:12px}article{padding:20px;margin:18px 0;background:white;border:1px solid #dde6f5;border-radius:16px}h3{margin-top:0}output{display:block;font-weight:600;margin-top:10px}</style>
 <main>
 <b>학교모아 · 총괄 관리자용 안내</b>
-<h2>교직원용 서버 업데이트</h2>
-<p>기존 학교모아 운영 프로젝트의 데이터와 연결됩니다. 기존 총괄 관리자용 비공개 배포는 이전 버전으로 유지하세요.</p>
-<button id="copy" class="btn" disabled>교직원용 코드 복사</button>
-<a class="btn light" href="Code.gs.txt">코드 원문 열기</a>
-<p id="status" role="status">코드를 불러오는 중입니다.</p>
+<h2>비밀번호 자동 초기화 업데이트</h2>
+<p>기존 <a href="https://script.google.com/home" target="_blank" rel="noopener">학교모아 Apps Script 프로젝트</a>에서 Code.gs를 백업하세요. 두 배포가 같은 프로젝트를 사용하므로 아래 순서대로 하나씩 저장하고 배포하세요. 기존 주소와 접근 권한은 유지합니다.</p>
+<article>
+<h3>1. 총괄 관리자용 · 나만</h3>
 <ol>
-<li>위 버튼으로 코드를 복사하세요. <a href="https://script.google.com/home" target="_blank" rel="noopener">Apps Script</a>에서 기존 학교모아 운영 프로젝트를 엽니다.</li>
-<li>기존 서버 코드가 든 <b>Code.gs</b>를 백업하고 내용을 모두 교체한 뒤 저장하세요. 다른 파일에 같은 함수가 중복되지 않게 하세요. HTML이나 스프레드시트는 수정하지 않습니다.</li>
-<li><b>배포 → 배포 관리</b>에서 새로 만든 <b>일반 교직원용</b> 공개 배포를 선택합니다. URL 끝이 <b>PRIOtcHfV/exec</b>인지 확인하세요.</li>
-<li>연필 버튼을 누르고 버전을 <b>새 버전</b>으로 바꾸세요. 실행 사용자는 ‘나’, 액세스 권한은 ‘모든 사용자’로 두고 <b>배포</b>를 누르세요. 별도의 새 배포는 만들지 않습니다.</li>
-<li>해당 URL을 열면 ‘학교모아 교직원 로그인’ 링크가 나타납니다. 이 단계가 끝나면 채팅에 ‘배포 완료’라고 알려주세요. GitHub 로그인 연결 확인 후 교직원에게 안내하세요.</li>
+<li>아래 총괄 관리자용 코드를 복사해 Code.gs 전체를 교체하고 저장하세요.</li>
+<li>배포 → 배포 관리에서 주소가 <b>CIY2Ew9/exec</b>로 끝나는 기존 비공개 배포를 선택하세요.</li>
+<li>연필 → 새 버전 → 액세스 권한 <b>나만</b> 확인 → 배포. 이 코드를 모든 사용자에게 공개하지 마세요.</li>
 </ol>
-<p>초기 비밀번호는 전화번호 끝 네 자리입니다. 이 정보와 이름을 아는 사람이 계정을 먼저 사용할 수 있으므로 계정 등록 직후 본인이 비밀번호를 바꾸도록 안내하세요.</p>
-<details><summary>코드 직접 선택</summary><textarea id="source" readonly aria-label="교직원용 서버 코드"></textarea></details>
+<button class="btn" data-file="Owner.gs.txt">총괄 관리자용 코드 복사</button>
+<a class="btn light" href="Owner.gs.txt">원문 보기</a><output></output>
+</article>
+<article>
+<h3>2. 교직원용 · 모든 사용자</h3>
+<ol>
+<li>이번에는 아래 교직원용 코드로 같은 Code.gs 전체를 다시 교체하고 저장하세요. 1단계에서 배포한 버전은 유지됩니다.</li>
+<li>배포 → 배포 관리에서 주소가 <b>PRIOtcHfV/exec</b>로 끝나는 기존 교직원용 배포를 선택하세요.</li>
+<li>연필 → 새 버전 → 액세스 권한 <b>모든 사용자</b> 확인 → 배포.</li>
+</ol>
+<button class="btn" data-file="Code.gs.txt">교직원용 코드 복사</button>
+<a class="btn light" href="Code.gs.txt">원문 보기</a><output></output>
+</article>
+<p>두 배포를 마치면 학교모아를 새로고침하고 다시 로그인하세요. 학교 관리에서 ‘비밀번호 초기화’를 누르고 확인하면 기존 로그인이 종료됩니다. ‘초기번호 등록’이 표시되는 기존 계정만 전화번호 끝 네 자리를 한 번 등록하세요.</p>
+<p>이름과 전화번호 끝 네 자리를 아는 사람이 먼저 로그인할 수 있습니다. 본인 요청을 확인하고 초기화 직후 새 비밀번호를 설정하도록 안내하세요.</p>
 </main>
 <script>
-const button=document.querySelector('#copy'),code=document.querySelector('#source'),note=document.querySelector('#status');
-fetch('Code.gs.txt',{cache:'no-store'}).then(r=>r.text()).then(text=>{
- if(!text.includes('function doPost(')||!text.includes('function bcrypt_('))throw Error();
- code.value=text;button.disabled=false;note.textContent='복사할 준비가 됐습니다.';
-}).catch(()=>note.textContent='코드 원문 열기를 이용하세요.');
-button.onclick=async()=>{
- try{await navigator.clipboard.writeText(code.value);note.textContent='복사했습니다. Code.gs에 붙여넣으세요.'}
- catch{document.querySelector('details').open=true;code.select();note.textContent='선택된 코드를 Ctrl+C로 복사하세요.'}
-};
+for(const button of document.querySelectorAll('button')){
+ const output=button.parentElement.querySelector('output');
+ button.onclick=async()=>{
+  button.disabled=true;
+  try{
+   const response=await fetch(button.dataset.file,{cache:'no-store'});
+   const text=await response.text();
+   const owner=button.dataset.file==='Owner.gs.txt';
+   if(!response.ok||!text.includes('registerResetPin')||text.includes('function doPost(')===owner||text.includes('function api(')!==owner)throw Error();
+   await navigator.clipboard.writeText(text);
+   document.querySelectorAll('output').forEach(o=>o.textContent='');
+   output.textContent=(owner?'총괄 관리자용':'교직원용')+' 코드를 복사했습니다.';
+  }catch{output.textContent='원문 보기를 눌러 전체 코드를 복사하세요.'}
+  finally{button.disabled=false}
+ };
+}
 </script>
 </html>

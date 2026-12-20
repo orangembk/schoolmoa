@@ -99,7 +99,11 @@ function account_(s, name, job, room, last, role) {
     initialPin: true,
     password: hash_(String(last)),
   };
+  if (role !== "root") u.resetHash = u.password;
   s.users.push(u);
+}
+function savedPin_(u) {
+  return u.resetHash || (u.first && u.initialPin ? u.password : null);
 }
 function run_(db, a, p, session) {
   const schools = db.schools,
@@ -189,7 +193,11 @@ function run_(db, a, p, session) {
           }))
         : [],
       open: s.open,
-      users: s.users.map(publicUser),
+      users: s.users.map(u => {
+        const item = publicUser(u);
+        if (admin && u.id !== me.id && u.role !== "root") item.resetReady = !!savedPin_(u);
+        return item;
+      }),
       kids: admin ? s.kids : kids,
       own,
       board: s.open
@@ -238,13 +246,22 @@ function run_(db, a, p, session) {
     s.open = !s.open;
     return;
   }
-  if (a === "reset" && admin) {
-    const u = s.users.find((x) => x.id === p.id);
-    check_(u && u.id !== me.id && u.role !== "root" && /^\d{4}$/.test(p.last));
-    u.initialPin = true;
-    u.password = hash_(String(p.last));
-    u.first = true;
-    return;
+  if (admin && (a === "reset" || a === "registerResetPin")) {
+    const u = s.users.find(x => x.id === p.id);
+    check_(u && u.id !== me.id && u.role !== "root");
+    const saved = savedPin_(u);
+    if (a === "registerResetPin") {
+      check_(!saved && typeof p.last === "string" && /^\d{4}$/.test(p.last), "등록 상태와 번호를 확인하세요.");
+      u.resetHash = hash_(p.last);
+      return true;
+    }
+    check_(saved, "학교 관리에서 초기번호를 먼저 등록하세요.");
+    check_(p.last === undefined, "페이지를 새로고침한 뒤 초기화하세요.");
+    u.password = u.resetHash = saved;
+    u.first = u.initialPin = true;
+    u.revision = id_();
+    CacheService.getScriptCache().remove("tries" + u.id);
+    return true;
   }
   if (a === "suspend" && admin) {
     const u = s.users.find((x) => x.id === p.id);
@@ -566,6 +583,7 @@ function setPassword_(u, next) {
       Utilities.newBlob(next).getBytes().length <= 72,
     "새 비밀번호는 8자 이상 72바이트 이하로 입력하세요.",
   );
+  if (u.role !== "root" && !u.resetHash && u.first && u.initialPin) u.resetHash = u.password;
   u.password = hash_(next);
   u.first = false;
   delete u.initialPin;

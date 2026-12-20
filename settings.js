@@ -26,7 +26,8 @@
   function account(u) {
     const role = { root: "총괄 관리자", admin: "학교 관리자", staff: "교직원" }[u.role];
     const reset = !document.body.hasAttribute("data-fixed-pin") && u.id !== D.me.id && u.role !== "root"
-      ? action("비밀번호 초기화", "reset", u.id) : "";
+      ? action(u.resetReady === false ? "초기번호 등록" : "비밀번호 초기화",
+          typeof u.resetReady === "boolean" ? "resetSaved" : "reset", u.id) : "";
     const managed = u.role !== "staff";
     return `<div class="setting-account">
       <div class="setting-person"><strong>${E(u.name)}</strong>
@@ -60,6 +61,28 @@
   // These APIs toggle on the server. Never flip the display before reading it back.
   let pending = false;
   app.addEventListener("click", async (event) => {
+    const reset = event.target.closest('[data-k="resetSaved"]');
+    if (reset) {
+      event.stopImmediatePropagation();
+      if (pending || busy) return;
+      const user = D.users.find(u => u.id === reset.dataset.v);
+      if (!user) return;
+      const params = { id: user.id };
+      if (!user.resetReady) {
+        const last = prompt(user.name + "님의 기존 초기번호가 남아 있지 않습니다. 전화번호 끝 4자리를 한 번 등록하세요. 현재 비밀번호는 유지됩니다.");
+        if (last === null) return;
+        if (!/^\d{4}$/.test(last)) return alert("숫자 4자리를 입력하세요.");
+        params.last = last;
+      } else if (!confirm(user.name + "님의 비밀번호를 등록된 전화번호 끝 4자리로 초기화할까요? 기존 로그인은 종료됩니다.")) return;
+      pending = true;
+      try {
+        await api(user.resetReady ? "reset" : "registerResetPin", params);
+        alert(user.resetReady ? "초기화했습니다. 다음 로그인에서 새 비밀번호를 설정하세요." : "초기번호를 등록했습니다. 이제 비밀번호 초기화 버튼을 사용할 수 있습니다.");
+        await refresh();
+      } catch (error) { err(error); }
+      finally { pending = false; }
+      return;
+    }
     const button = event.target.closest(".setting-switch");
     if (!button) return;
     event.stopImmediatePropagation();
