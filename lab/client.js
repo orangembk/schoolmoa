@@ -1602,7 +1602,7 @@ function certificateFields(lines) {
   const periods = /법정의무연수차|세부연수차시/.test(compact);
   return { title, date, hours, tags, bundle, periods };
 }
-async function parsePDF(f) {
+async function parsePDF(f, status) {
   const lib = await import("../vendor/pdf.min.mjs");
   lib.GlobalWorkerOptions.workerSrc = "../vendor/pdf.worker.min.mjs";
   const task = lib.getDocument({
@@ -1628,7 +1628,17 @@ async function parsePDF(f) {
       }
       if (score === 6) break;
     }
-    return best;
+    if (score === 6) return best;
+    try {
+      const scan = await scanCertificate(null, await doc.getPage(1), status);
+      if (!best || !scan) return scan || best;
+      if (!scan.title || !scan.date || !scan.hours)
+        return best.title ? best : scan;
+      return scan;
+    } catch (e) {
+      if (best) return best;
+      throw e;
+    }
   } finally {
     await task.destroy();
   }
@@ -1636,7 +1646,7 @@ async function parsePDF(f) {
 function certificateForm() {
   return form(
     "cert",
-    '<div class="cert-intro"><b>이수증 파일 선택</b><p>텍스트가 있는 PDF는 이 기기에서 분석합니다. 사진과 스캔본은 직접 입력해 주세요.</p></div>' +
+    '<div class="cert-intro"><b>이수증 파일 선택</b><p>PDF·사진·스캔본을 이 기기에서 분석합니다. 글자가 선명하고 정면으로 찍힌 사진을 선택하세요. 스캔 PDF는 첫 장을 인식합니다.</p></div>' +
       field(
         "",
         "upload",
@@ -1696,7 +1706,9 @@ async function inspectCertificate(input) {
   try {
     const digest = await crypto.subtle.digest("SHA-256", await f.arrayBuffer());
     form.dataset.digest = btoa(String.fromCharCode(...new Uint8Array(digest)));
-    const fields = pdf ? await parsePDF(f) : null;
+    const fields = pdf
+      ? await parsePDF(f, status)
+      : await scanCertificate(f, null, status);
     if (!form.isConnected) return;
     if (fields) {
       for (const k of ["title", "hours", "date"]) $(k).value = fields[k];
@@ -1704,8 +1716,11 @@ async function inspectCertificate(input) {
       $("tags").value = fields.tags.join(", ");
       $("bundle").checked = fields.bundle;
     }
-    status.textContent =
-      fields?.title && fields.date && fields.hours
+    status.textContent = fields?.ocr
+      ? !fields.title || !fields.hours || !$("date").value
+        ? "일부 정보를 읽지 못했습니다. 선명한 사진을 선택하거나 직접 입력하세요."
+        : "사진·스캔 문자 인식 완료 · 원본과 비교해 오탈자와 누락된 항목을 수정하세요."
+      : fields?.title && fields.date && fields.hours
         ? "분석 완료 · 내용을 확인하고 필요하면 수정하세요."
         : "읽지 못한 항목을 직접 입력하세요.";
   } catch {
@@ -2196,4 +2211,126 @@ async function pendingExcel(r) {
 }
 function archiveName(r) {
   return r.title.replace(/[\\/:*?"<>|]/g, "_");
+}
+// Run OCR in a same-origin worker, without sending document bytes to any service.
+async function scanCertificate(file, page, status) {
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d", { alpha: false });
+  const fit = (w, h) =>
+    Math.min(2600 / Math.max(w, h), Math.sqrt(5000000 / (w * h)));
+  if (page) {
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: fit(base.width, base.height) });
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    await page.render({ canvasContext: context, viewport }).promise;
+  } else {
+    const bitmap = await createImageBitmap(file, {
+      imageOrientation: "from-image",
+    });
+    try {
+      const scale = Math.min(2, fit(bitmap.width, bitmap.height));
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      context.fillStyle = "white";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    } finally {
+      bitmap.close();
+    }
+  }
+  status.textContent = "한글 인식 준비 중 · 처음에는 인식 도구를 내려받습니다.";
+  const { default: engine } = await import("./ocr/tesseract.esm.min.js");
+  const path = new URL("./ocr/", document.baseURI).href;
+  let worker,
+    timer,
+    cancelled = false;
+  const read = async () => {
+    worker = await engine.createWorker("kor", 1, {
+      workerPath: path + "worker.min.js",
+      workerBlobURL: false,
+      corePath: path,
+      langPath: path.slice(0, -1),
+      logger: (m) => {
+        if (m.status === "recognizing text")
+          status.textContent =
+            "한글 인식 중 · " + Math.round(m.progress * 100) + "%";
+      },
+    });
+    if (cancelled || !status.isConnected) {
+      await worker.terminate();
+      return;
+    }
+    await worker.setParameters({
+      tessedit_pageseg_mode: "6",
+      user_defined_dpi: "220",
+    });
+    const { data } = await worker.recognize(canvas, { rotateAuto: true });
+    const lines = data.text
+      .normalize("NFKC")
+      .split(/\n/)
+      .map((s) =>
+        s
+          .trim()
+          .replace(/^과[\s_、]*[정점]\s*명\s*[:：]+/, "과정명:")
+          .replace(/^이\s*수\s*시\s*[간잔]\s*[:：]+/, "이수시간:")
+          .replace(/[~∼～–]\s*(20\d\d)/, "~$1"),
+      )
+      .filter(Boolean);
+    const fields = certificateFields(lines);
+    const hours = lines.find((l) => /^이수시간:/.test(l))?.replace(/\s/g, "");
+    const units = hours?.match(/:(\d+)시간[^()]*\((\d+)[가-힣]\)/);
+    if (units && Math.floor(+units[2] / 60) === +units[1]) {
+      const mins = +units[2] % 60;
+      fields.hours = units[1] + "시간" + (mins ? mins + "분" : "");
+    }
+    // The Gyeongnam A4 template prints two small lines to the right of the label.
+    const compact = lines.join("").replace(/\s/g, "");
+    if (
+      /경남교연/.test(compact) &&
+      /[꾸고규]러미/.test(fields.title.replace(/\s/g, ""))
+    ) {
+      fields.bundle = true;
+      fields.title = fields.title
+        .replace("(교윗)", "(교원)")
+        .replace(/[멈법]정의.연[수숙]\s*[꾸고규]러미/, "법정의무연수 꾸러미");
+      if (Math.abs(canvas.width / canvas.height - 0.707) < 0.035) {
+        status.textContent = "세부 연수를 확대해 읽는 중입니다.";
+        const c = document.createElement("canvas");
+        c.width = 3200;
+        c.height = 290;
+        c.getContext("2d").drawImage(
+          canvas,
+          canvas.width * 0.337,
+          canvas.height * 0.634,
+          canvas.width * 0.6,
+          canvas.height * 0.038,
+          0,
+          0,
+          3200,
+          290,
+        );
+        const res = await worker.recognize(c);
+        const tags = split(res.data.text.trim().replace(/\s*\n\s*/g, ""));
+        if (tags.length >= 4 && tags.every((t) => t.length < 45)) {
+          fields.tags = tags;
+          fields.periods = true;
+        }
+      }
+    }
+    return { ...fields, ocr: true };
+  };
+  try {
+    return await Promise.race([
+      read(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error("OCR timeout")), 90000);
+      }),
+    ]);
+  } finally {
+    cancelled = true;
+    clearTimeout(timer);
+    canvas.width = canvas.height = 0;
+    if (worker) await worker.terminate();
+  }
 }

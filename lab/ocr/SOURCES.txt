@@ -1,0 +1,4 @@
+tesseract.js 6.0.1
+tesseract.js-core 6.1.2
+@tesseract.js-data/kor 1.0.0
+Korean language data: 4.0.0_best_int/kor.traineddata.gz from @tesseract.js-data/kor (Tesseract tessdata_fast, Apache-2.0). Runtime files are from the npm packages above.
