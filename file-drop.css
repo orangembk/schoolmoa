@@ -1,0 +1,28 @@
+.file-drop {
+  margin: 12px 0;
+  padding: 16px;
+  border: 2px dashed #9eb9e7;
+  border-radius: 14px;
+  background: #f6f9ff;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.file-drop:focus-within, .file-drop:hover {border-color:#3067cf}
+.file-drop.dragging {border-color:#1456cd;background:#e0edff}
+.file-drop.dragging > * {pointer-events:none}
+#app .file-drop label {
+  display:block; background:none; border:0; margin:0; padding:4px 0 12px;
+  font-size:15px; color:#184da4; cursor:pointer; font-weight:600; word-break:keep-all;
+}
+.file-drop small {display:block;margin-top:6px;font-size:13px;font-weight:400;color:#4b607d}
+#app .file-drop input[type=file] {
+  width:min(100%,380px); min-width:0; margin:0; padding:6px;
+  background:white; color:#304667; cursor:pointer; height:auto;
+}
+.file-drop input::file-selector-button {
+  border:0; padding:9px 12px; margin-right:10px; border-radius:7px;
+  color:white; background:#235ed9; cursor:pointer; font-weight:600;
+}
+.file-drop [role=status]:not(:empty) {margin-top:10px;font-size:14px;color:#354966}
+.file-drop .drop-error[role=status]:not(:empty) {color:#a12525}
+@media(max-width:480px){.file-drop{padding:10px}}
