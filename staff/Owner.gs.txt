@@ -25,6 +25,7 @@ function rosterRows_(school, kind, year, rows, lab = false, editing = "") {
             : "",
         )
       : [];
+    if (!kids && row[1] === "교사") row[1] = "교원";
     const [room, no, name] = kids ? row : [row[2], null, row[0]];
     const problem = (error) => ({ row, error });
     if (row.length !== (kids ? 3 : editing ? 3 : 4))
@@ -124,7 +125,7 @@ function run_(db, a, p, session) {
   const kids = s.kids.filter((k) => k.room === me.room && me.room);
   const canRead = me.files === true;
   function publicUser({ id, name, job, room, role, files, suspended }) {
-    return { id, name, job, room, role, files, suspended };
+    return { id, name, job: job === "교사" ? "교원" : job, room, role, files, suspended };
   }
   function meta({ file, fingerprint, owner, ...c }) {
     return { ...c, owner };
@@ -506,7 +507,7 @@ function run_(db, a, p, session) {
   check_(false);
 }
 function doGet(e) { const key=e?.parameter?.portal||"";
-  return HtmlService.createHtmlOutput("<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\"><link rel=\"stylesheet\" href=\"https://orangembk.github.io/schoolmoa/owner/style.css?v=e532f00ed034\" integrity=\"sha384-ng3jxbdioYu6r77CTUuuCoB2XqLsyTRdelW0Jxf3XYuHCfsOXbQEP87WG625O7GB\" crossorigin=\"anonymous\"></head><body><script>window.moaPortal=\"PORTAL_KEY\";</script><div id=\"busy\" hidden>처리 중…</div><div id=\"app\">비공개 학교모아 연결 중…</div><script src=\"https://orangembk.github.io/schoolmoa/vendor/exceljs.min.js?v=7e49da68588e\" integrity=\"sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz\" crossorigin=\"anonymous\"></script><script src=\"https://orangembk.github.io/schoolmoa/vendor/jszip.min.js?v=7f839b2d4688\" integrity=\"sha384-DdGlNq+wVXAn83gXqwyeFHB7iyXy6L0rLrNzgDmhKWPjiJLg9vj6qosYmZmkMfQ+\" crossorigin=\"anonymous\"></script><script src=\"https://orangembk.github.io/schoolmoa/survey.js?v=43917436074f\" integrity=\"sha384-fARgxTRlLSL66WEGO3IYg+k6xYs5abU8mK6VI3hzERcKV7gRijQvLFzar5vllH9j\" crossorigin=\"anonymous\"></script><script src=\"https://orangembk.github.io/schoolmoa/owner/live.js?v=660a1a589360\" integrity=\"sha384-uL0bXTSU24CkeNCciLcBSi0zmbW863/Kw/kctRibWV6VwKhRdvU1mpTMBcHFLtTZ\" crossorigin=\"anonymous\"></script><link rel=\"stylesheet\" href=\"https://orangembk.github.io/schoolmoa/settings.css?v=6e6071181cf0\" integrity=\"sha384-jJM+lFWD4M13LM0BiLSAj1NhtePEiSrG8LYcUaPesHsaNpJbsW/qdNHV2J1dvU0v\" crossorigin=\"anonymous\"><script src=\"https://orangembk.github.io/schoolmoa/settings.js?v=b93097f480c7\" integrity=\"sha384-b66p4cH8bRrmK0MblCON2lpbmmQlvkhYQFDpOXu971hI7Cw2E8cWd6IhOXtwQQOq\" crossorigin=\"anonymous\"></script></body></html>".replace("PORTAL_KEY",/^[0-9a-f-]{36}$/.test(key)?key:""))
+  return HtmlService.createHtmlOutput("<!doctype html><html lang=\"ko\"><head><meta charset=\"utf-8\"><link rel=\"stylesheet\" href=\"https://orangembk.github.io/schoolmoa/owner/style.css?v=e532f00ed034\" integrity=\"sha384-ng3jxbdioYu6r77CTUuuCoB2XqLsyTRdelW0Jxf3XYuHCfsOXbQEP87WG625O7GB\" crossorigin=\"anonymous\"></head><body><script>window.moaPortal=\"PORTAL_KEY\";</script><div id=\"busy\" hidden>처리 중…</div><div id=\"app\">비공개 학교모아 연결 중…</div><script src=\"https://orangembk.github.io/schoolmoa/vendor/exceljs.min.js?v=7e49da68588e\" integrity=\"sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz\" crossorigin=\"anonymous\"></script><script src=\"https://orangembk.github.io/schoolmoa/vendor/jszip.min.js?v=7f839b2d4688\" integrity=\"sha384-DdGlNq+wVXAn83gXqwyeFHB7iyXy6L0rLrNzgDmhKWPjiJLg9vj6qosYmZmkMfQ+\" crossorigin=\"anonymous\"></script><script src=\"https://orangembk.github.io/schoolmoa/survey.js?v=43917436074f\" integrity=\"sha384-fARgxTRlLSL66WEGO3IYg+k6xYs5abU8mK6VI3hzERcKV7gRijQvLFzar5vllH9j\" crossorigin=\"anonymous\"></script><script src=\"https://orangembk.github.io/schoolmoa/owner/live.js?v=660a1a589360\" integrity=\"sha384-uL0bXTSU24CkeNCciLcBSi0zmbW863/Kw/kctRibWV6VwKhRdvU1mpTMBcHFLtTZ\" crossorigin=\"anonymous\"></script><link rel=\"stylesheet\" href=\"https://orangembk.github.io/schoolmoa/settings.css?v=6e6071181cf0\" integrity=\"sha384-jJM+lFWD4M13LM0BiLSAj1NhtePEiSrG8LYcUaPesHsaNpJbsW/qdNHV2J1dvU0v\" crossorigin=\"anonymous\"><script src=\"https://orangembk.github.io/schoolmoa/jobs.js?v=c6435365fa20\" integrity=\"sha384-tuVtOq9oPgd2L6Iul5t2Mkz6e+d/vYC8nQJI/rcseLnAzN3eO11CDVSp8YTjbuDy\" crossorigin=\"anonymous\"></script><script src=\"https://orangembk.github.io/schoolmoa/settings.js?v=b93097f480c7\" integrity=\"sha384-b66p4cH8bRrmK0MblCON2lpbmmQlvkhYQFDpOXu971hI7Cw2E8cWd6IhOXtwQQOq\" crossorigin=\"anonymous\"></script></body></html>".replace("PORTAL_KEY",/^[0-9a-f-]{36}$/.test(key)?key:""))
     .setTitle("학교모아")
     .addMetaTag("viewport", "width=device-width,initial-scale=1");
 }

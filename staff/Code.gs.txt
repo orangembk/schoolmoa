@@ -25,6 +25,7 @@ function rosterRows_(school, kind, year, rows, lab = false, editing = "") {
             : "",
         )
       : [];
+    if (!kids && row[1] === "교사") row[1] = "교원";
     const [room, no, name] = kids ? row : [row[2], null, row[0]];
     const problem = (error) => ({ row, error });
     if (row.length !== (kids ? 3 : editing ? 3 : 4))
@@ -124,7 +125,7 @@ function run_(db, a, p, session) {
   const kids = s.kids.filter((k) => k.room === me.room && me.room);
   const canRead = me.files === true;
   function publicUser({ id, name, job, room, role, files, suspended }) {
-    return { id, name, job, room, role, files, suspended };
+    return { id, name, job: job === "교사" ? "교원" : job, room, role, files, suspended };
   }
   function meta({ file, fingerprint, owner, ...c }) {
     return { ...c, owner };

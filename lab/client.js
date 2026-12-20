@@ -1095,7 +1095,7 @@ function mountRoster() {
         "교원",
         "일반직",
         "교육공무직",
-        ...(labRoster ? [] : ["교사", "기타", x?.job].filter(Boolean)),
+        ...(labRoster ? [] : ["기타", x?.job].filter(Boolean)),
       ]),
     ];
     open({
