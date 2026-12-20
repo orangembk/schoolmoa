@@ -1,3 +1,127 @@
+const samples = {
+  safety: {
+    title: "응급처치 실습",
+    date: "2026-04-02",
+    hours: "2시간",
+    tags: ["응급처치"],
+    bundle: false,
+    digest: "D3IqvZ0w8CGlfqxa+CLzAhxpsF7pnMvoH4al8ljMa5M=",
+  },
+  pack: {
+    title: "(교원) 2026년 법정의무연수 꾸러미",
+    date: "2026-04-02",
+    hours: "15시간",
+    tags: ["안전교육", "학교폭력 예방", "아동학대 예방", "장애인식 개선"],
+    bundle: true,
+    digest: "S7qSj0sUF1Qwip4loSHVRCIitwBwHnQLWfjeYJrgC5Y=",
+  },
+};
+// Unlisted and edited documents never leave this tab.
+const temporaryCerts = [];
+function labCertificateForm() {
+  return (
+    card(
+      '<h3>이수증 자동 분석</h3><p>아래 예시 두 개만 Google Drive에 저장할 수 있습니다. 다른 파일이나 수정한 내용은 현재 탭에서만 확인하며 조사에 전송되지 않습니다.</p><div class="sample-picker">' +
+        action("법정꾸러미 예시", "sample", "pack", "") +
+        action("응급처치 예시", "sample", "safety", "") +
+        "</div>",
+    ) + card(certificateForm())
+  );
+}
+async function chooseSample(sample) {
+  const input = $("upload");
+  const response = await fetch("./" + sample + ".pdf");
+  if (!response.ok || !input.isConnected)
+    throw Error("예시 파일을 다시 선택해 주세요.");
+  const transfer = new DataTransfer();
+  transfer.items.add(
+    new File([await response.blob()], sample + ".pdf", {
+      type: "application/pdf",
+    }),
+  );
+  if (!input.isConnected) return;
+  input.files = transfer.files;
+  await inspectCertificate(input);
+}
+function approvedSample(digest) {
+  return Object.keys(samples).find((k) => {
+    const m = samples[k];
+    return (
+      m.digest === digest &&
+      m.title === $("title").value.trim() &&
+      m.date === $("date").value &&
+      m.hours === $("hours").value.trim() &&
+      m.bundle === $("bundle").checked &&
+      JSON.stringify(m.tags) === JSON.stringify(split($("tags").value))
+    );
+  });
+}
+function showStorage() {
+  const form = $("cert");
+  const cloud = approvedSample(form.dataset.digest);
+  $("destination").textContent = cloud
+    ? "예시 PDF와 이수 정보가 가상 학교에 저장됩니다."
+    : "현재 탭 전용 · 새로고침, 로그아웃 또는 계정 전환 시 사라집니다.";
+  form.querySelector("button[type=submit],button.blue").textContent = cloud
+    ? "예시 이수증 등록"
+    : "이 탭에만 등록";
+}
+function temporaryHistory() {
+  if (!temporaryCerts.length) return "";
+  return card(
+    "<h3>이 탭에서만 보이는 이수증</h3><p>서버와 교내 현황에는 반영되지 않습니다.</p>" +
+      temporaryCerts
+        .map((c, i) =>
+          item(
+            E(c.title) +
+              "<p>" +
+              E(c.date + " · " + c.hours + (c.bundle ? " · 법정꾸러미" : "")) +
+              "</p>" +
+              E(c.tags.join(", ")),
+            action("원본 ↓", "localFile", i),
+          ),
+        )
+        .join(""),
+  );
+}
+async function registerLab(p) {
+  const f = p.upload;
+  if (!f?.size || f.size > 10000000 || !p.title.trim() || !p.hours.trim())
+    throw Error("파일과 이수 정보를 확인하세요.");
+  const bytes = await f.arrayBuffer();
+  const digest = btoa(
+    String.fromCharCode(
+      ...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+    ),
+  );
+  const sample = approvedSample(digest);
+  const same = (c) =>
+    c.date === p.date &&
+    c.title.replace(/\s/g, "") === p.title.replace(/\s/g, "");
+  if (
+    D.own.some(same) ||
+    temporaryCerts.some((c) => c.digest === digest || same(c))
+  )
+    throw Error("이미 등록된 이수증입니다.");
+  if (sample) {
+    // Send only the exact approved bytes checked above. Never include the user's file name or form.
+    const file = await loadFile(
+      new File([bytes], sample + ".pdf", { type: "application/pdf" }),
+    );
+    await api("cert", { sample, data: file.data });
+  } else {
+    temporaryCerts.unshift({
+      title: p.title.trim(),
+      date: p.date,
+      hours: p.hours,
+      bundle: !!p.bundle,
+      tags: split(p.tags),
+      file: f,
+      digest,
+    });
+  }
+  return !!sample;
+}
 const $ = (id) => document.getElementById(id),
   app = $("app"),
   mock = typeof demo === "function";
@@ -339,37 +463,33 @@ function render() {
       break;
     case "내 연수 이력":
     case "자료함":
-      body = card(
-        go("＋ 이수증 등록", "이수증 등록", "blue") +
-          D.own
-            .filter((c) => c.date.startsWith(year))
-            .map((c) =>
-              item(
-                E(c.title) +
-                  "<p>" +
-                  E(c.date + " · " + c.hours + "") +
-                  "</p>" +
-                  E(c.tags.join(", ")),
-                action("원본 ↓", "file", c.file.id),
-              ),
-            )
-            .join("") +
-          requests()
-            .filter((r) => r.answer?.id)
-            .map((r) =>
-              item(E(r.title), action("제출 파일 ↓", "file", r.answer.id)),
-            )
-            .join(""),
-      );
+      body =
+        temporaryHistory() +
+        card(
+          go("＋ 이수증 등록", "이수증 등록", "blue") +
+            D.own
+              .filter((c) => c.date.startsWith(year))
+              .map((c) =>
+                item(
+                  E(c.title) +
+                    "<p>" +
+                    E(c.date + " · " + c.hours + "") +
+                    "</p>" +
+                    E(c.tags.join(", ")),
+                  action("원본 ↓", "file", c.file.id),
+                ),
+              )
+              .join("") +
+            requests()
+              .filter((r) => r.answer?.id)
+              .map((r) =>
+                item(E(r.title), action("제출 파일 ↓", "file", r.answer.id)),
+              )
+              .join(""),
+        );
       break;
     case "이수증 등록":
-      body = card(
-        form(
-          "cert",
-          "<h3>예시 이수증 선택</h3><p>선택한 과정의 가상 PDF를 Google Drive에 보관합니다. 원본은 기본 비공개입니다.</p><select name=course id=course><option value=bundle>법정꾸러미 · 직종별 15시간</option><option value=firstaid>응급처치 실습 · 2시간</option></select>",
-          "예시 이수증 등록",
-        ),
-      );
+      body = labCertificateForm();
       break;
     case "받은 요청":
       body = card(inbox(true));
@@ -454,6 +574,7 @@ function render() {
     '</main><div class="mobile dock">' +
     dock +
     "</div></section>";
+  if ($("cert")) certificateSummary();
   if ($("board")) filterBoard();
   if ($("details")) details();
 }
@@ -778,6 +899,203 @@ async function excel(r) {
   sheet.getRow(1).font = { bold: true };
   download(new Blob([await book.xlsx.writeBuffer()]), page + ".xlsx");
 }
+async function loadFile(f) {
+  if (!f?.size || f.size > 10000000) throw Error("10MB 이하 파일을 선택하세요");
+  return {
+    name: f.name,
+    data: await new Promise((ok, no) => {
+      const reader = new FileReader();
+      reader.onload = () => ok(reader.result.split(",")[1]);
+      reader.onerror = no;
+      reader.readAsDataURL(f);
+    }),
+  };
+}
+// Recover visual lines instead of relying on the PDF's internal object order.
+function certificateLines(items) {
+  const lines = [];
+  for (const item of items
+    .filter((i) => i.str?.trim())
+    .sort((a, b) => b.transform[5] - a.transform[5])) {
+    const y = item.transform[5];
+    let line = lines.at(-1);
+    if (!line || Math.abs(line.y - y) > 3) {
+      line = { y, parts: [] };
+      lines.push(line);
+    }
+    line.parts.push(item);
+  }
+  return lines.map(({ parts }) =>
+    parts
+      .sort((a, b) => a.transform[4] - b.transform[4])
+      .map((i, n, row) => {
+        const prev = row[n - 1];
+        const gap = prev ? i.transform[4] - prev.transform[4] - prev.width : 0;
+        return (gap > i.height * 0.14 ? " " : "") + i.str;
+      })
+      .join("")
+      .normalize("NFKC")
+      .trim(),
+  );
+}
+function certificateFields(lines) {
+  const text = lines.join("\n");
+  const compact = text.replace(/\s/g, "");
+  const label =
+    /^(?:연\s*수\s*과\s*정\s*명|과\s*정\s*명|연\s*수\s*명|교\s*육\s*명)\s*[:：]?\s*/;
+  const first = lines.findIndex((l) => label.test(l));
+  let title = "";
+  if (first >= 0) {
+    title = lines[first].replace(label, "");
+    for (const next of lines.slice(first + 1, first + 4)) {
+      if (
+        /[:：]|^(?:성명|소속|직급|연수기간|생년월일|근무기관|이수일|이수시간|직위|교육기간|위와)/.test(
+          next.replace(/\s/g, ""),
+        )
+      )
+        break;
+      if (title && !/^(?:[A-ZⅠⅡ]+\s*[,·]|\(통합\)|꾸러미|과정)/.test(next))
+        break;
+      title += " " + next;
+    }
+  }
+  title = title.trim().replace(/\s+/g, " ");
+  const d = compact.match(
+    /(?:이수일자?|수료일자?|종료일자?|[~∼～–])[:：]?(20\d\d)[.년/-](\d{1,2})[.월/-](\d{1,2})/,
+  );
+  const date = d
+    ? [d[1], d[2].padStart(2, "0"), d[3].padStart(2, "0")].join("-")
+    : "";
+  const hours =
+    compact.match(
+      /(?:이수|교육|연수)시간[:：]?(\d+(?:\.\d+)?시간(?:\d+분)?|\d+분)/,
+    )?.[1] || "";
+  const bundle = /법정(?:의무)?(?:연수)?꾸러미/.test(title.replace(/\s/g, ""));
+  // The left-column label may sit halfway down the wrapped list.
+  const start = lines.findIndex((l) =>
+    /^(?:이수|교육|연수)시간/.test(l.replace(/\s/g, "")),
+  );
+  const marker =
+    /법\s*정\s*의\s*무\s*연\s*수\s*차(?:\s*시)?|세\s*부\s*연\s*수(?:\s*내\s*역)?|세\s*부\s*과\s*정/;
+  let tags = [];
+  if (start >= 0) {
+    const tail = lines
+      .slice(start + 1)
+      .join("\n")
+      .split(/위\s*와|연습용 문서|이수하였|발급일|담당자|\d{4}\s*년/)[0];
+    if (marker.test(tail)) {
+      const raw = tail
+        .replace(marker, "")
+        .replace(/^[\s:：]+/, "")
+        .split("\n")
+        .map((x) => x.trim())
+        .join("");
+      tags = [...new Set(split(raw))];
+    }
+  }
+  return { title, date, hours, tags, bundle };
+}
+async function parsePDF(f) {
+  const lib = await import("../vendor/pdf.min.mjs");
+  lib.GlobalWorkerOptions.workerSrc = "../vendor/pdf.worker.min.mjs";
+  const task = lib.getDocument({
+    data: await f.arrayBuffer(),
+    isEvalSupported: false,
+  });
+  try {
+    const doc = await task.promise;
+    for (let n = 1; n <= Math.min(doc.numPages, 5); n++) {
+      const page = await doc.getPage(n);
+      const fields = certificateFields(
+        certificateLines((await page.getTextContent()).items),
+      );
+      if (fields.title || fields.hours || fields.date) return fields;
+    }
+  } finally {
+    await task.destroy();
+  }
+}
+function certificateForm() {
+  return form(
+    "cert",
+    '<div class="cert-intro"><b>이수증 파일 선택</b><p>텍스트가 있는 PDF는 이 기기에서 분석합니다. 사진과 스캔본은 직접 입력해 주세요.</p></div>' +
+      field(
+        "",
+        "upload",
+        "",
+        "file",
+        'required aria-label="이수증 파일" accept=".pdf,application/pdf,image/*"',
+      ) +
+      '<p id="status" role="status">10MB 이하 · 원본 기본 비공개</p>' +
+      field("과정명", "title") +
+      '<div class="cert-pair"><div>' +
+      field("이수일", "date", "", "date") +
+      "</div><div>" +
+      field(
+        "이수시간",
+        "hours",
+        "",
+        "text",
+        'required placeholder="예시 25시간 30분"',
+      ) +
+      "</div></div>" +
+      '<label class="bundle-choice"><input type=checkbox name=bundle id=bundle> 법정꾸러미</label>' +
+      '<div>세부 연수 <span id="tagCount"></span></div><textarea name=tags id=tags aria-label="세부 연수" placeholder="쉼표로 구분해 입력하세요"></textarea><p id="destination"></p>',
+    "확인 후 등록",
+  );
+}
+function certificateSummary() {
+  showStorage();
+  $("tagCount").textContent = split($("tags").value).length + "개";
+}
+async function inspectCertificate(input) {
+  const form = input.form,
+    f = input.files[0];
+  const status = $("status");
+  for (const k of ["title", "tags", "date", "hours"]) $(k).value = "";
+  $("bundle").checked = false;
+  form.dataset.digest = "";
+  certificateSummary();
+  if (!f) {
+    status.textContent = "파일을 선택하세요.";
+    return;
+  }
+  if (!f.size || f.size > 10000000) {
+    input.value = "";
+    status.textContent = "10MB 이하의 빈 파일이 아닌 자료를 선택하세요.";
+    return;
+  }
+  const pdf = /\.pdf$/i.test(f.name) || f.type === "application/pdf";
+  if (!pdf && !f.type.startsWith("image/")) {
+    input.value = "";
+    status.textContent = "PDF 또는 사진을 선택하세요.";
+    return;
+  }
+  status.textContent = "이수증을 분석하고 있습니다…";
+  const buttons = form.querySelectorAll("input,textarea,button");
+  buttons.forEach((x) => (x.disabled = true));
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", await f.arrayBuffer());
+    form.dataset.digest = btoa(String.fromCharCode(...new Uint8Array(digest)));
+    const fields = pdf ? await parsePDF(f) : null;
+    if (!form.isConnected) return;
+    if (fields) {
+      for (const k of ["title", "hours", "date"]) $(k).value = fields[k];
+      $("tags").value = fields.tags.join(", ");
+      $("bundle").checked = fields.bundle;
+    }
+    status.textContent =
+      fields?.title && fields.date && fields.hours
+        ? "분석 완료 · 내용을 확인하고 필요하면 수정하세요."
+        : "읽지 못한 항목을 직접 입력하세요.";
+  } catch {
+    status.textContent =
+      "자동 분석이 어렵습니다. 파일과 이수 정보를 직접 확인하세요.";
+  } finally {
+    buttons.forEach((x) => (x.disabled = false));
+    if (form.isConnected) certificateSummary();
+  }
+}
 async function refresh() {
   D = await api("view");
   render();
@@ -823,8 +1141,14 @@ async function click(k, v) {
     await api("logout");
     sessionStorage.removeItem("moaLab");
     token = "";
+    temporaryCerts.length = 0;
     D = null;
     return login();
+  }
+  if (k === "sample") return chooseSample(v);
+  if (k === "localFile") {
+    const f = temporaryCerts[v].file;
+    return download(f, f.name);
   }
   if (k === "addQuestion")
     return $("questions").insertAdjacentHTML("beforeend", questionForm());
@@ -908,6 +1232,7 @@ async function submit(f) {
       await api(a, p);
       sessionStorage.removeItem("moaLab");
       token = "";
+      temporaryCerts.length = 0;
       D = null;
       alert("변경한 비밀번호로 다시 로그인하세요.");
       return login();
@@ -936,8 +1261,13 @@ async function submit(f) {
     sessionStorage.moaLab = token;
     page = "홈";
   } else if (a === "cert") {
-    await api(a, p);
+    const remote = await registerLab(p);
     page = "내 연수 이력";
+    if (!remote) {
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
   } else if (a === "create") {
     await api("new", { type: p.type, original: !!p.original });
     page = "보낸 요청";
@@ -961,6 +1291,7 @@ app.onsubmit = (e) => {
   if (!busy) submit(e.target).catch(err);
 };
 app.oninput = (e) => {
+  if (e.target.form?.id === "cert") certificateSummary();
   if (e.target.id === "search") filterBoard();
 };
 app.onchange = async (e) => {
@@ -983,6 +1314,7 @@ app.onchange = async (e) => {
       await refresh();
     }
     if (x.id === "job") filterBoard();
+    if (x.id === "upload" && $("status")) await inspectCertificate(x);
     if (x.dataset.kid && x.selectedIndex) {
       const r = D?.requests.find((y) => y.id === rid);
       $("saved").textContent = "저장 중";

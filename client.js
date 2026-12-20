@@ -298,26 +298,7 @@ function render() {
       );
       break;
     case "이수증 등록":
-      body = card(
-        form(
-          "cert",
-          "PDF 또는 사진" +
-            field(
-              "",
-              "upload",
-              "",
-              "file",
-              'required accept="application/pdf,image/*"',
-            ) +
-            "<p id=status>원본은 기본 비공개입니다.</p>" +
-            field("과정명", "title") +
-            field("이수일", "date", "", "date") +
-            field("이수시간 (예: 25시간)", "hours") +
-            "<input type=checkbox name=bundle id=bundle>법정꾸러미" +
-            field("세부 연수 (쉼표로 구분)", "tags", "", "text", ""),
-          "확인 후 등록",
-        ),
-      );
+      body = card(certificateForm());
       break;
     case "받은 요청":
       body = card(inbox(true));
@@ -779,33 +760,189 @@ async function loadFile(f) {
     }),
   };
 }
-async function parsePDF(f) {
-  $("status").textContent = "분석 중…";
-  try {
-    const lib = await import("./vendor/pdf.min.mjs");
-    lib.GlobalWorkerOptions.workerSrc = "./vendor/pdf.worker.min.mjs";
-    const doc = await lib.getDocument({
-      data: await f.arrayBuffer(),
-      isEvalSupported: false,
-    }).promise;
-    const text = (await (await doc.getPage(1)).getTextContent()).items
-      .map((x) => x.str)
+function certificateLines(items) {
+  const lines = [];
+  for (const item of items
+    .filter((i) => i.str?.trim())
+    .sort((a, b) => b.transform[5] - a.transform[5])) {
+    const y = item.transform[5];
+    let line = lines.at(-1);
+    if (!line || Math.abs(line.y - y) > 3) {
+      line = { y, parts: [] };
+      lines.push(line);
+    }
+    line.parts.push(item);
+  }
+  return lines.map(({ parts }) =>
+    parts
+      .sort((a, b) => a.transform[4] - b.transform[4])
+      .map((i,n,row)=>{
+        const prev=row[n-1];
+        const gap=prev ? i.transform[4]-prev.transform[4]-prev.width : 0;
+        return (gap>i.height*0.14?" ":"")+i.str;
+      })
       .join("")
-      .replace(/\s/g, "");
-    const title =
-      text.match(
-        /(\(교원\)\d{4}년법정의무연수꾸러미(?:과정[A-Z,ⅠⅡ]+\(통합\))?)/,
-      )?.[1] || "";
-    $("title").value = title;
-    $("bundle").checked = title.includes("꾸러미");
-    $("date").value =
-      text.match(/~(\d{4}\.\d{2}\.\d{2})/)?.[1].replaceAll(".", "-") || "";
-    $("hours").value = text.match(/이수시간[:：]?([^(]+)/)?.[1] || "";
-    $("tags").value =
-      text.match(/법정의무연수차[시:]*(.*?)(?:위와같이|$)/)?.[1] || "";
-    $("status").textContent = "추출 내용을 확인하고 누락된 항목을 입력하세요.";
+      .normalize("NFKC")
+      .trim(),
+  );
+}
+function certificateFields(lines) {
+  const text = lines.join("\n");
+  const compact = text.replace(/\s/g, "");
+  const label =
+    /^(?:연\s*수\s*과\s*정\s*명|과\s*정\s*명|연\s*수\s*명|교\s*육\s*명)\s*[:：]?\s*/;
+  const first = lines.findIndex((l) => label.test(l));
+  let title = "";
+  if (first >= 0) {
+    title = lines[first].replace(label, "");
+    for (const next of lines.slice(first + 1, first + 4)) {
+      if (
+        /[:：]|^(?:성명|소속|직급|연수기간|생년월일|근무기관|이수일|이수시간|직위|교육기간|위와)/.test(
+          next.replace(/\s/g, ""),
+        )
+      )
+        break;
+      if (title && !/^(?:[A-ZⅠⅡ]+\s*[,·]|\(통합\)|꾸러미|과정)/.test(next))
+        break;
+      title += " " + next;
+    }
+  }
+  title = title.trim().replace(/\s+/g, " ");
+  const d = compact.match(
+    /(?:이수일자?|수료일자?|종료일자?|[~∼～–])[:：]?(20\d\d)[.년/-](\d{1,2})[.월/-](\d{1,2})/,
+  );
+  const date = d
+    ? [d[1], d[2].padStart(2, "0"), d[3].padStart(2, "0")].join("-")
+    : "";
+  const hours =
+    compact.match(
+      /(?:이수|교육|연수)시간[:：]?(\d+(?:\.\d+)?시간(?:\d+분)?|\d+분)/,
+    )?.[1] || "";
+  const bundle = /법정(?:의무)?(?:연수)?꾸러미/.test(title.replace(/\s/g, ""));
+  // The left-column label may sit halfway down the wrapped list.
+  const start = lines.findIndex((l) =>
+    /^(?:이수|교육|연수)시간/.test(l.replace(/\s/g, "")),
+  );
+  const marker =
+    /법\s*정\s*의\s*무\s*연\s*수\s*차(?:\s*시)?|세\s*부\s*연\s*수(?:\s*내\s*역)?|세\s*부\s*과\s*정/;
+  let tags = [];
+  if (start >= 0) {
+    const tail = lines
+      .slice(start + 1)
+      .join("\n")
+      .split(/위\s*와|연습용 문서|이수하였|발급일|담당자|\d{4}\s*년/)[0];
+    if (marker.test(tail)) {
+      const raw = tail
+        .replace(marker, "")
+        .replace(/^[\s:：]+/, "")
+        .split("\n")
+        .map((x) => x.trim())
+        .join("");
+      tags = [...new Set(split(raw))];
+    }
+  }
+  return { title, date, hours, tags, bundle };
+}
+async function parsePDF(f) {
+  const lib =
+    await import("./vendor/pdf.min.mjs");
+  lib.GlobalWorkerOptions.workerSrc =
+    "./vendor/pdf.worker.min.mjs";
+  const task = lib.getDocument({
+    data: await f.arrayBuffer(),
+    isEvalSupported: false,
+  });
+  try {
+    const doc = await task.promise;
+    for (let n = 1; n <= Math.min(doc.numPages, 5); n++) {
+      const page = await doc.getPage(n);
+      const fields = certificateFields(
+        certificateLines((await page.getTextContent()).items),
+      );
+      if (fields.title || fields.hours || fields.date) return fields;
+    }
+  } finally {
+    await task.destroy();
+  }
+}
+function certificateForm() {
+  return form(
+    "cert",
+    '<div class="cert-intro"><b>이수증 파일 선택</b><p>텍스트가 있는 PDF는 이 기기에서 분석합니다. 사진과 스캔본은 직접 입력해 주세요.</p></div>' +
+      field(
+        "",
+        "upload",
+        "",
+        "file",
+        'required aria-label="이수증 파일" accept=".pdf,application/pdf,image/*"',
+      ) +
+      '<p id="status" role="status">10MB 이하 · 원본 기본 비공개</p>' +
+      field("과정명", "title") +
+      '<div class="cert-pair"><div>' +
+      field("이수일", "date", "", "date") +
+      "</div><div>" +
+      field(
+        "이수시간",
+        "hours",
+        "",
+        "text",
+        'required placeholder="예시 25시간 30분"',
+      ) +
+      "</div></div>" +
+      '<label class="bundle-choice"><input type=checkbox name=bundle id=bundle> 법정꾸러미</label>' +
+      '<div>세부 연수 <span id="tagCount"></span></div><textarea name=tags id=tags aria-label="세부 연수" placeholder="쉼표로 구분해 입력하세요"></textarea><p id="destination"></p>',
+    "확인 후 등록",
+  );
+}
+function certificateSummary() {
+  $("tagCount").textContent = split($("tags").value).length + "개";
+}
+async function inspectCertificate(input) {
+  const form = input.form,
+    f = input.files[0];
+  const status = $("status");
+  for (const k of ["title", "tags", "date", "hours"]) $(k).value = "";
+  $("bundle").checked = false;
+  form.dataset.digest = "";
+  certificateSummary();
+  if (!f) {
+    status.textContent = "파일을 선택하세요.";
+    return;
+  }
+  if (!f.size || f.size > 10000000) {
+    input.value = "";
+    status.textContent = "10MB 이하의 빈 파일이 아닌 자료를 선택하세요.";
+    return;
+  }
+  const pdf = /\.pdf$/i.test(f.name) || f.type === "application/pdf";
+  if (!pdf && !f.type.startsWith("image/")) {
+    input.value = "";
+    status.textContent = "PDF 또는 사진을 선택하세요.";
+    return;
+  }
+  status.textContent = "이수증을 분석하고 있습니다…";
+  const buttons = form.querySelectorAll("input,textarea,button");
+  buttons.forEach((x) => (x.disabled = true));
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", await f.arrayBuffer());
+    form.dataset.digest = btoa(String.fromCharCode(...new Uint8Array(digest)));
+    const fields = pdf ? await parsePDF(f) : null;
+    if (!form.isConnected) return;
+    if (fields) {
+      for (const k of ["title", "hours", "date"]) $(k).value = fields[k];
+      $("tags").value = fields.tags.join(", ");
+      $("bundle").checked = fields.bundle;
+    }
+    status.textContent =
+      fields?.title && fields.date && fields.hours
+        ? "분석 완료 · 내용을 확인하고 필요하면 수정하세요."
+        : "읽지 못한 항목을 직접 입력하세요.";
   } catch {
-    $("status").textContent = "자동 인식이 어렵습니다. 직접 입력해 주세요.";
+    status.textContent =
+      "자동 분석이 어렵습니다. 파일과 이수 정보를 직접 확인하세요.";
+  } finally {
+    buttons.forEach((x) => (x.disabled = false));
+    if (form.isConnected) certificateSummary();
   }
 }
 async function refresh() {
@@ -952,6 +1089,7 @@ async function submit(f) {
       tags: split(p.tags),
       upload: null,
     });
+    year=p.date.slice(0,4);
     page = "내 연수 이력";
   } else if (a === "create") {
     if (p.type === "학생 조사") {
@@ -1015,6 +1153,7 @@ app.onsubmit = (e) => {
   if (!busy) submit(e.target).catch(err);
 };
 app.oninput = (e) => {
+  if(e.target.form?.id==="cert")certificateSummary();
   if (e.target.id === "search") filterBoard();
 };
 app.onchange = async (e) => {
@@ -1037,21 +1176,7 @@ app.onchange = async (e) => {
       await refresh();
     }
     if (x.id === "job") filterBoard();
-    if (x.id === "upload" && $("status")) {
-      for (const key of ["title", "tags", "hours", "date"]) $(key).value = "";
-      $("bundle").checked = false;
-      $("status").textContent = "사진은 이수 정보를 직접 입력하세요.";
-      if (x.files[0]?.type === "application/pdf") {
-        x.disabled = true;
-        busy++;
-        try {
-          await parsePDF(x.files[0]);
-        } finally {
-          busy--;
-          x.disabled = false;
-        }
-      }
-    }
+    if (x.id === "upload" && $("status")) await inspectCertificate(x);
     if (x.dataset.kid && x.selectedIndex) {
       const r = D.requests.find((y) => y.id === rid);
       $("saved").textContent = "저장 중";

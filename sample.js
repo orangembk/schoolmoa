@@ -190,6 +190,7 @@ const demo = (() => {
         s.open = !s.open;
         return;
       case "cert":
+        if(s.certs.some(c=>c.owner==="1" && ((c.title.replace(/\s/g,"")===p.title.replace(/\s/g,"") && c.date===p.date)||files.get(c.file.id)===p.file.data)))throw Error("이미 등록된 이수증입니다.");
         s.certs.unshift({ ...p, owner: "1", file: attachment(p.file) });
         return;
       case "download":

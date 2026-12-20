@@ -54,7 +54,7 @@ function run_(db, a, p, session) {
   function publicUser({ id, name, job, room, role, files, suspended }) {
     return { id, name, job, room, role, files, suspended };
   }
-  function meta({ file, owner, ...c }) {
+  function meta({ file, fingerprint, owner, ...c }) {
     return { ...c, owner };
   }
   function matches(r, u) {
@@ -270,16 +270,28 @@ function run_(db, a, p, session) {
   }
   if (a === "cert") {
     const { title, date, hours, tags, bundle, file } = p;
+    const canonical = (v) =>
+      v.normalize("NFKC").replace(/\s/g, "").toLowerCase();
+    const fingerprint =
+      file?.data && typeof fingerprint_ === "function"
+        ? fingerprint_(file.data)
+        : undefined;
     check_(
-      title &&
+      typeof title === "string" &&
+        title.trim() &&
         date &&
         Array.isArray(tags) &&
-        !own.some((c) => c.title === title && c.date === date),
+        !own.some(
+          (c) =>
+            (fingerprint && c.fingerprint === fingerprint) ||
+            (canonical(c.title) === canonical(title) && c.date === date),
+        ),
       "과정명과 날짜를 확인하세요. 중복 등록은 불가능합니다.",
     );
     s.certs.push({
       owner: me.id,
-      title,
+      fingerprint,
+      title: title.trim(),
       date,
       hours,
       tags,
@@ -511,6 +523,12 @@ const cache = {
 };
 function save_(s, f) {
   check_(
+    !s.certs.some(
+      (c) => c.owner === practiceSession && files.get(c.file.id) === f.data,
+    ),
+    "같은 이수증 파일이 이미 등록되어 있습니다.",
+  );
+  check_(
     f?.data && f.name && atob(f.data).length <= 10000000,
     "예시 파일을 확인하세요.",
   );
@@ -558,7 +576,9 @@ for (const [type, title] of [
     { school: school.name, id: manager.id, version: manager.password },
   );
 }
+let practiceSession;
 function practice(action, params, session) {
+  practiceSession = action==="cert" && JSON.parse(cache.get("session" + session) || "null")?.id;
   const copy = structuredClone(practiceDB);
   return structuredClone(
     dispatch_(
