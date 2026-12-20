@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>학교모아 · 교직원용 서버 업데이트</title>
+<link rel="stylesheet" href="../home.css">
+<style>main{max-width:760px;padding:32px 0}button{border:0;font:inherit;cursor:pointer}textarea{display:block;width:100%;height:180px}li{margin-bottom:14px}#status{font-weight:600}</style>
+<main>
+<b>학교모아 · 총괄 관리자용 안내</b>
+<h2>교직원용 서버 업데이트</h2>
+<p>기존 학교모아 운영 프로젝트의 데이터와 연결됩니다. 기존 총괄 관리자용 비공개 배포는 이전 버전으로 유지하세요.</p>
+<button id="copy" class="btn" disabled>교직원용 코드 복사</button>
+<a class="btn light" href="Code.gs.txt">코드 원문 열기</a>
+<p id="status" role="status">코드를 불러오는 중입니다.</p>
+<ol>
+<li>위 버튼으로 코드를 복사하세요. <a href="https://script.google.com/home" target="_blank" rel="noopener">Apps Script</a>에서 기존 학교모아 운영 프로젝트를 엽니다.</li>
+<li>기존 서버 코드가 든 <b>Code.gs</b>를 백업하고 내용을 모두 교체한 뒤 저장하세요. 다른 파일에 같은 함수가 중복되지 않게 하세요. HTML이나 스프레드시트는 수정하지 않습니다.</li>
+<li><b>배포 → 배포 관리</b>에서 새로 만든 <b>일반 교직원용</b> 공개 배포를 선택합니다. URL 끝이 <b>PRIOtcHfV/exec</b>인지 확인하세요.</li>
+<li>연필 버튼을 누르고 버전을 <b>새 버전</b>으로 바꾸세요. 실행 사용자는 ‘나’, 액세스 권한은 ‘모든 사용자’로 두고 <b>배포</b>를 누르세요. 별도의 새 배포는 만들지 않습니다.</li>
+<li>해당 URL을 열면 ‘학교모아 교직원 로그인’ 링크가 나타납니다. 이 단계가 끝나면 채팅에 ‘배포 완료’라고 알려주세요. GitHub 로그인 연결 확인 후 교직원에게 안내하세요.</li>
+</ol>
+<p>초기 비밀번호는 전화번호 끝 네 자리입니다. 이 정보와 이름을 아는 사람이 계정을 먼저 사용할 수 있으므로 계정 등록 직후 본인이 비밀번호를 바꾸도록 안내하세요.</p>
+<details><summary>코드 직접 선택</summary><textarea id="source" readonly aria-label="교직원용 서버 코드"></textarea></details>
+</main>
+<script>
+const button=document.querySelector('#copy'),code=document.querySelector('#source'),note=document.querySelector('#status');
+fetch('Code.gs.txt',{cache:'no-store'}).then(r=>r.text()).then(text=>{
+ if(!text.includes('function doPost(')||!text.includes('function bcrypt_('))throw Error();
+ code.value=text;button.disabled=false;note.textContent='복사할 준비가 됐습니다.';
+}).catch(()=>note.textContent='코드 원문 열기를 이용하세요.');
+button.onclick=async()=>{
+ try{await navigator.clipboard.writeText(code.value);note.textContent='복사했습니다. Code.gs에 붙여넣으세요.'}
+ catch{document.querySelector('details').open=true;code.select();note.textContent='선택된 코드를 Ctrl+C로 복사하세요.'}
+};
+</script>
+</html>
