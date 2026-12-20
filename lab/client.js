@@ -469,8 +469,10 @@ function render() {
           )
         : "";
       break;
-    case "내 연수 이력":
     case "자료함":
+      body = temporaryHistory() + archive();
+      break;
+    case "내 연수 이력":
       body =
         temporaryHistory() +
         card(
@@ -588,6 +590,7 @@ function render() {
   if ($("rosterPanel")) mountRoster();
   if ($("cert")) certificateSummary();
   if ($("board")) filterBoard();
+  if ($("archiveList")) showArchive();
   if ($("details")) details();
 }
 function filterBoard() {
@@ -1372,7 +1375,10 @@ async function excel(r) {
     );
   sheet.columns.forEach((c) => (c.width = 24));
   sheet.getRow(1).font = { bold: true };
-  download(new Blob([await book.xlsx.writeBuffer()]), page + ".xlsx");
+  download(
+    new Blob([await book.xlsx.writeBuffer()]),
+    (r ? archiveName(r) : page) + ".xlsx",
+  );
 }
 async function loadFile(f) {
   if (!f?.size || f.size > 10000000) throw Error("10MB 이하 파일을 선택하세요");
@@ -1576,7 +1582,18 @@ async function refresh() {
   render();
 }
 async function click(k, v) {
-  const r = D?.requests.find((x) => x.id === rid);
+  const fromArchive = ["archiveExcel", "archiveZip", "pendingExcel"].includes(
+    k,
+  );
+  const r = D?.requests.find((x) =>
+    fromArchive ? sent(x) && x.id === v : x.id === rid,
+  );
+  if (fromArchive) {
+    if (!r) return;
+    if (k === "pendingExcel") return pendingExcel(r);
+    if (k === "archiveExcel") return excel(r);
+    k = "zip";
+  }
   if (k === "space") {
     if (
       $("code").value &&
@@ -1672,7 +1689,10 @@ async function click(k, v) {
         await api("download", { id: f.id }),
         { base64: true },
       );
-    return download(await z.generateAsync({ type: "blob" }), "제출자료.zip");
+    return download(
+      await z.generateAsync({ type: "blob" }),
+      archiveName(r) + "_제출자료.zip",
+    );
   }
   if (k === "go") page = v;
   else if (["answer", "result"].includes(k)) {
@@ -1805,6 +1825,8 @@ app.onsubmit = (e) => {
   if (!busy) submit(e.target).catch(err);
 };
 app.oninput = (e) => {
+  if (["archiveSearch", "archiveType", "pendingOnly"].includes(e.target.id))
+    showArchive();
   if (e.target.form?.id === "cert") certificateSummary();
   if (e.target.id === "search") filterBoard();
 };
@@ -1849,3 +1871,179 @@ app.onchange = async (e) => {
   }
 };
 (token ? refresh() : login()).catch(err);
+
+function archive() {
+  return (
+    card(
+      '<h3>자료 검색</h3><input id="archiveSearch" type="search" aria-label="자료 검색" placeholder="업무명, 연수명, 제출자 또는 학급 검색">' +
+        '<div class="filters">' +
+        sel(
+          "archiveType",
+          [
+            "전체 자료",
+            "내 이수증",
+            "내 제출 파일",
+            "연수 조사",
+            "파일 제출",
+            "교직원 조사",
+            "학생 조사",
+          ],
+          'aria-label="자료 유형"',
+        ) +
+        '<label><input type="checkbox" id="pendingOnly"> 미제출이 있는 요청만</label></div>',
+    ) + '<div id="archiveList"></div>'
+  );
+}
+function showArchive() {
+  const term = $("archiveSearch").value.trim().toLowerCase(),
+    type = $("archiveType").value,
+    pending = $("pendingOnly").checked;
+  const match = (kind, ...fields) =>
+    (type === "전체 자료" || type === kind) &&
+    fields.join(" ").toLowerCase().includes(term);
+  const mine = pending
+    ? []
+    : [
+        ...D.own
+          .filter(
+            (c) =>
+              c.date.startsWith(year) &&
+              match("내 이수증", c.title, c.tags.join(" "), c.file.name),
+          )
+          .map((c) =>
+            item(
+              E(c.title) +
+                "<p>" +
+                E(c.date + " · " + c.hours + " · " + c.tags.join(", ")) +
+                "</p>",
+              action("원본 ↓", "file", c.file.id),
+            ),
+          ),
+        ...requests()
+          .filter(
+            (r) =>
+              r.answer?.id && match("내 제출 파일", r.title, r.answer.name),
+          )
+          .map((r) =>
+            item(E(r.title), action("제출 파일 ↓", "file", r.answer.id)),
+          ),
+      ];
+  const list = requests()
+    .filter(sent)
+    .filter(
+      (r) =>
+        match(
+          r.type,
+          r.title,
+          ...r.rows.map((x) => [x.name, x.room, x.student, x.value].join(" ")),
+        ) &&
+        (!pending || r.rows.some((x) => !x.value)),
+    );
+  $("archiveList").innerHTML =
+    (list.length
+      ? card(
+          "<h3>내가 요청한 자료 · " +
+            list.length +
+            "건</h3>" +
+            list
+              .map((r) => {
+                const missing = r.rows.filter((x) => !x.value),
+                  files = r.rows.reduce(
+                    (n, x) => n + (x.files?.length || 0),
+                    0,
+                  );
+                return (
+                  '<div class="item"><p>' +
+                  E(
+                    r.type +
+                      " · " +
+                      r.due +
+                      " · " +
+                      (r.closed ? "마감" : "접수 중"),
+                  ) +
+                  "</p><b>" +
+                  E(r.title) +
+                  "</b><p>응답 " +
+                  (r.rows.length - missing.length) +
+                  " / " +
+                  r.rows.length +
+                  "건</p>" +
+                  (missing.length
+                    ? "<details><summary>미제출 " +
+                      missing.length +
+                      "명 보기</summary>" +
+                      missing
+                        .map(
+                          (x) =>
+                            "<p>" +
+                            E(
+                              [
+                                x.room,
+                                x.student ? x.no + "번 " + x.student : "",
+                                x.name,
+                                x.values?.some(Boolean) ? "일부 응답" : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" · "),
+                            ) +
+                            "</p>",
+                        )
+                        .join("") +
+                      action("미제출 명단 엑셀 ↓", "pendingExcel", r.id) +
+                      "</details>"
+                    : r.rows.length
+                      ? "<p>모두 응답했습니다.</p>"
+                      : "<p>대상자가 없습니다.</p>") +
+                  '<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:12px">' +
+                  action("결과 보기 ›", "result", r.id) +
+                  action("전체 엑셀 ↓", "archiveExcel", r.id) +
+                  (files
+                    ? action("파일 " + files + "개 ZIP ↓", "archiveZip", r.id)
+                    : "") +
+                  "</div></div>"
+                );
+              })
+              .join(""),
+        )
+      : "") +
+    (mine.length
+      ? card("<h3>내 파일 · " + mine.length + "건</h3>" + mine.join(""))
+      : "") +
+    (!list.length && !mine.length ? card("조건에 맞는 자료가 없습니다.") : "");
+}
+async function pendingExcel(r) {
+  const b = new ExcelJS.Workbook(),
+    s = b.addWorksheet("미제출");
+  s.addRow([
+    "요청명",
+    "마감일",
+    "담당자",
+    "학급",
+    "번호",
+    "학생",
+    "미응답 문항",
+  ]);
+  for (const x of r.rows.filter((x) => !x.value))
+    s.addRow([
+      r.title,
+      r.due,
+      x.name,
+      x.room,
+      x.no,
+      x.student,
+      x.values
+        ? questions_(r)
+            .filter((q, i) => !x.values[i])
+            .map((q) => q.label)
+            .join(", ")
+        : "",
+    ]);
+  s.columns.forEach((c) => (c.width = 22));
+  download(
+    new Blob([await b.xlsx.writeBuffer()]),
+    archiveName(r) + "_미제출.xlsx",
+  );
+}
+function archiveName(r) {
+  return r.title.replace(/[\\/:*?"<>|]/g, "_");
+}
