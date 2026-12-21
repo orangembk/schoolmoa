@@ -12,7 +12,17 @@
 
 ## 학교 이용 신청
 
-학교와 협의한 담당자 한 분이 GitHub에 로그인해 [학교 신청서](https://github.com/orangembk/schoolmoa/issues/new?template=school.yml)에 시·군과 학교 정식 명칭을 기재해 주세요.
+경남교육청 소속 초등학교 담당자 한 분이 학교와 협의한 뒤 두 방법 중 하나로 신청해 주세요.
+
+### 경남교육메신저로 신청
+
+경남교육메신저에서 마천초등학교 민OO 선생님께 시·군과 학교 정식 명칭을 적어 쪽지로 신청해 주세요. GitHub 계정은 필요 없습니다.
+
+> 안녕하세요. ○○시 ○○초등학교입니다. 학교모아 이용을 신청합니다.
+
+### GitHub로 신청
+
+GitHub에 로그인해 [학교 신청서](https://github.com/orangembk/schoolmoa/issues/new?template=school.yml)에 시·군과 학교 정식 명칭을 기재해 주세요.
 
 **신청 글, 댓글, GitHub 계정명은 전체 공개됩니다.** 개인 이름, 이메일, 전화번호, 명단, 비밀번호, 증빙 자료는 올리지 마세요.
 
