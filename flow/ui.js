@@ -346,6 +346,31 @@
     }
     if (page === "이수증 등록") addCertFields();
     if (page === "내 연수 이력") {
+      if (D.flow.certManage) {
+        for (const link of all('main .item [data-k="file"]')) {
+          const cert = D.own.find((c) => c.file.id === link.dataset.v);
+          if (!cert) continue;
+          const id = cert.file.id;
+          link
+            .closest(".item")
+            .insertAdjacentHTML(
+              "beforeend",
+              '<div class="fx"><p>이수번호 · ' +
+                E(cert.number || "미입력") +
+                "</p>" +
+                tools(
+                  btn("번호 다시 읽기", "certRead", id),
+                  btn(
+                    cert.number ? "번호 수정" : "번호 입력",
+                    "certNumber",
+                    id,
+                  ),
+                  btn("이수증 삭제", "certDelete", id, "fx-danger"),
+                ) +
+                '<small role="status"></small></div>',
+            );
+        }
+      }
       const rows = D.own
         .filter((c) => c.date.startsWith(year))
         .map((c) => [
@@ -1080,12 +1105,29 @@
   certificateFields = function (lines) {
     const fields = extract(lines);
     const compact = lines.map((x) => x.replace(/\s/g, ""));
-    const serial = compact
+    const clean = lines
       .map((t) =>
-        t.match(
-          /^(?:이수(?:증)?번호|발급번호|수료번호|제)[:：]?([가-힣A-Za-z\d._/-]*\d[가-힣A-Za-z\d._/-]*?)호?$/,
-        ),
+        t
+          .normalize("NFKC")
+          .replace(/[\s\u200B-\u200D\uFEFF]/g, "")
+          .replace(/[‐‑‒–—―−﹣]/g, "-"),
       )
+      .filter(Boolean);
+    const serial = clean
+      .map((line, i) => {
+        const t =
+          line +
+          (/^(?:(?:이수|수료|발급|등록|문서)(?:증)?번호[:：]?|제)$/.test(
+            line,
+          ) || line.endsWith("-")
+            ? clean[i + 1] || ""
+            : "");
+        return (
+          t.match(
+            /^(?:(?:이수|수료|발급|등록|문서)(?:증)?번호[:：]?|제)(?:제(?=[가-힣0-9]))?([가-힣A-Za-z0-9._/()-]{0,100}?\d[가-힣A-Za-z0-9._/()-]{0,60}?)(?:호)?(?:이수증|수료증)?$/,
+          ) || t.match(/(?:^|제)(경남교연-20\d{2}-\d{3,12})(?!\d)/)
+        );
+      })
       .find(Boolean);
     const issuer = compact
       .map(
@@ -1094,10 +1136,80 @@
           t.match(/^([가-힣]{2,30}(?:연수원|교육원|교육청))장?$/),
       )
       .find(Boolean);
-    if ($("fxNumber") && serial) $("fxNumber").value = serial[1];
+    fields.number = serial?.[1] || "";
     if ($("fxIssuer") && issuer) $("fxIssuer").value = issuer[1];
     return fields;
   };
+  // Use only the page chosen by the parser; never apply a late result to another form.
+  const pdfReader = parsePDF;
+  const imageReader =
+    typeof scanCertificate === "function" ? scanCertificate : null;
+  function applyNumber(fields, box) {
+    if (box && box.isConnected && fields?.number) box.value = fields.number;
+    return fields;
+  }
+  parsePDF = async function (file, status) {
+    const box = $("fxNumber");
+    return applyNumber(await pdfReader(file, status), box);
+  };
+  if (imageReader)
+    scanCertificate = async function (file, page, status) {
+      const box = file ? $("fxNumber") : null;
+      return applyNumber(await imageReader(file, page, status), box);
+    };
+  async function manageCert(k, id) {
+    const cert = D.own.find((c) => c.file.id === id);
+    if (!cert) return;
+    const previous = cert.number || "",
+      caption = cert.title + " · " + cert.date;
+    if (k === "certDelete") {
+      if (
+        !confirm(
+          caption +
+            "\n이 이수증을 삭제할까요? 연수 이력과 관련 제출에서 빠지며 이수 판정이 바뀔 수 있습니다. 원본은 30일 후 Drive 휴지통으로 이동합니다.",
+        )
+      )
+        return;
+      await api("flowCertDelete", { id, previous });
+      return refresh();
+    }
+    let number = previous,
+      message = "이수번호를 입력하세요.";
+    if (k === "certRead") {
+      const status = all('[data-fx="certRead"]')
+        .find((el) => el.dataset.id === id)
+        .closest(".fx")
+        .querySelector("small");
+      status.textContent = "원본에서 번호를 읽고 있습니다…";
+      try {
+        const raw = await api("download", { id });
+        if (!status.isConnected) return;
+        const bytes = Uint8Array.from(atob(raw), (ch) => ch.charCodeAt(0));
+        const file = new File([bytes], cert.file.name);
+        const pdf =
+          /\.pdf$/i.test(file.name) ||
+          String.fromCharCode(...bytes.slice(0, 4)) === "%PDF";
+        const fields = pdf
+          ? await pdfReader(file, status)
+          : imageReader
+            ? await imageReader(file, null, status)
+            : null;
+        number = fields?.number || previous;
+        message = fields?.number
+          ? "인식한 이수번호를 원본과 대조한 뒤 확인을 누르세요."
+          : "번호를 읽지 못했습니다. 직접 입력하세요.";
+      } catch (e) {
+        message = "원본을 분석하지 못했습니다. 직접 입력하세요.";
+      } finally {
+        status.textContent = "";
+      }
+      if (!status.isConnected) return;
+    }
+    const value = prompt(caption + "\n" + message, number)?.trim();
+    if (!value || value === previous) return;
+    await api("flowCertNumber", { id, previous, number: value });
+    return refresh();
+  }
   const oldSubmit = submit;
   submit = async function (form) {
     if (form.id !== "cert" || !certReturn) return oldSubmit(form);
@@ -1509,6 +1621,8 @@
     updateGroups();
   }
   async function perform(k, id) {
+    if (["certDelete", "certRead", "certNumber"].includes(k))
+      return manageCert(k, id);
     const r = get(["batch", "blank"].includes(k) ? focusId : id || focusId);
     if (k === "delegate") {
       if (confirm("총괄 관리자의 요청 관리 권한을 변경할까요?")) {

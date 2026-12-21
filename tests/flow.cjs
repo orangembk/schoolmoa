@@ -92,6 +92,15 @@ for (const release of ["Owner", "Code"]) {
   act(owner, "Close", { closed: true });
   register("late", "2026-10-01", "20시간");
   assert.equal(rowAuto().certs[0].date, "2025-05-05");
+  const target = { id: "pass", previous: "" };
+  assert.throws(() => act(admin, "CertDelete", target));
+  assert.throws(() => act(owner, "CertNumber", { ...target, number: "bad" }));
+  act(member, "CertNumber", { ...target, number: "TEST-1" });
+  assert.equal(rowAuto().certs[0].number, "TEST-1");
+  assert.throws(() => act(member, "CertDelete", target));
+  act(member, "CertDelete", { ...target, previous: "TEST-1" });
+  assert.equal(rowAuto().state, "미응답");
+  assert.equal(s.retired[0].files[0].id, "pass");
   s.certs.length = 1;
   s.flows = [];
   assert.throws(() => act(member, "Write", request));

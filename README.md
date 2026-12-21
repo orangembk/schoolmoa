@@ -4,6 +4,10 @@
 
 [교직원 로그인](https://orangembk.github.io/schoolmoa/) · [총괄 관리자 로그인](https://orangembk.github.io/schoolmoa/admin.html) · [역할별 사용 설명서](https://orangembk.github.io/schoolmoa/guide.html#guide) · [가상 학교 체험](https://orangembk.github.io/schoolmoa/practice/) · [학교 신청 안내](https://orangembk.github.io/schoolmoa/guide.html#apply)
 
+## 내 이수증 관리
+
+내 연수 이력에서 해당 연도를 선택하세요. ‘번호 다시 읽기’로 저장된 원본을 분석한 뒤 번호를 확인하고 저장하거나 ‘번호 입력’ 또는 ‘번호 수정’으로 직접 보완할 수 있습니다. ‘이수증 삭제’는 본인 이력과 연결된 제출에 영향을 주며, 원본은 30일 후 정리 작업에서 Drive 휴지통으로 이동합니다.
+
 ## 통합 요청
 
 [업데이트 안내](staff/)에 따라 두 배포를 갱신하면 새 요청 화면이 활성화됩니다. 기존 요청은 이전 형식으로 조회합니다. [체험판](practice/)은 가상교사 계정과 비밀번호 1234로 이용하세요. 새로고침하면 초기화됩니다.

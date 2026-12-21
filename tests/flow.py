@@ -86,6 +86,14 @@ with sync_playwright() as w:
  assert '자동으로 인정' in p.inner_text('body')
  assert not errors
  print('Automatic recognition PASS')
+ assert p.evaluate('certificateFields(["이수 번호：", "제 경남교연–2025–12345 호"]).number')=='경남교연-2025-12345'
+ menu('내 연수 이력')
+ p.evaluate("()=>{year='2025';render()}")
+ assert p.locator('[data-fx=certNumber]').count()==1
+ fx('certDelete')
+ p.wait_for_function('!D.own.some(c=>c.number==="TEST-25")')
+ assert not errors
+ print('Certificate controls PASS')
  if len(sys.argv)==1:
   data=p.evaluate('D')
   p.route("https://script.google.com/**",lambda route:route.abort())

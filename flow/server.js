@@ -81,6 +81,7 @@ function flowView_(s, me, admin) {
     no: k.no,
   }));
   return {
+    certManage: true,
     autoTraining: true,
     moderation: admin && !!s.rootModeration,
     mine,
@@ -189,6 +190,44 @@ function flowAction_(s, me, admin, a, p) {
     if (arr.length)
       (s.retired || (s.retired = [])).push({ at: now, files: arr });
   };
+  if (a === "flowCertDelete" || a === "flowCertNumber") {
+    const index = s.certs.findIndex(
+      (c) => c.owner === me.id && c.file?.id === p.id,
+    );
+    check_(index >= 0, "본인의 이수증을 다시 선택하세요.");
+    const cert = s.certs[index];
+    check_(
+      (cert.number || "") === p.previous,
+      "이수번호가 변경됐습니다. 새로고침하세요.",
+    );
+    const remove = a === "flowCertDelete";
+    if (remove) {
+      s.certs.splice(index, 1);
+      retire([cert.file]);
+    } else {
+      const value = flowText_(p.number);
+      check_(value && !/[\r\n]/.test(value), "이수번호를 한 줄로 입력하세요.");
+      cert.number = value;
+    }
+    for (const req of [...list, ...bin]) {
+      if (
+        req.kind !== "연수 이수증" ||
+        (!req.people.some((x) => x.id === me.id) && !req.replies[me.id])
+      )
+        continue;
+      const reply = req.replies[me.id];
+      if (remove && reply?.ids?.includes(p.id)) {
+        reply.ids = reply.ids.filter((id) => id !== p.id);
+        if (!reply.ids.length) delete req.replies[me.id];
+      }
+      if (!req.criteria) continue;
+      if (!flowClosed_(req)) flowAssess_(s, req, me.id);
+      else if (remove && req.matches?.[me.id]?.ids.includes(p.id))
+        req.matches[me.id] = { ids: [], reason: "이수증 삭제" };
+    }
+    audit(a, p.id);
+    return true;
+  }
   if (a === "flowDelegate") {
     check_(admin);
     s.rootModeration = p.enabled === true;
@@ -231,7 +270,10 @@ function flowAction_(s, me, admin, a, p) {
       "제목과 마감일을 확인하세요.",
     );
     const questions = kind === "설문 조사" ? flowQuestions_(p.questions) : [];
-    check_(!r?.criteria || p.criteria !== undefined,"새로고침 후 다시 수정하세요.");
+    check_(
+      !r?.criteria || p.criteria !== undefined,
+      "새로고침 후 다시 수정하세요.",
+    );
     const criteria =
       kind === "연수 이수증" && p.criteria ? flowCriteria_(p.criteria) : null;
     check_(
