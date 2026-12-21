@@ -2,7 +2,7 @@
 
 경남교육청 소속 초등학교의 연수 이력, 자료 제출, 학생별 선택 조사를 한곳에서 관리합니다.
 
-[교직원 로그인](https://orangembk.github.io/schoolmoa/) · [총괄 관리자 로그인](https://orangembk.github.io/schoolmoa/admin.html) · [역할별 사용 설명서](https://orangembk.github.io/schoolmoa/guide.html#guide) · [가상 학교 체험](https://orangembk.github.io/schoolmoa/practice/) · [학교 신청 안내](https://orangembk.github.io/schoolmoa/guide.html#apply)
+[교직원 로그인](https://orangembk.github.io/schoolmoa/) · [총괄 관리자 로그인](https://orangembk.github.io/schoolmoa/admin.html) · [역할별 사용 설명서](https://orangembk.github.io/schoolmoa/guide.html#guide) · [사용 설명서 PPTX 다운로드](https://orangembk.github.io/schoolmoa/schoolmoa-guide.pptx) · [가상 학교 체험](https://orangembk.github.io/schoolmoa/practice/) · [학교 신청 안내](https://orangembk.github.io/schoolmoa/guide.html#apply)
 
 ## 내 이수증 관리
 
