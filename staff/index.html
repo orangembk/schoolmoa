@@ -3,28 +3,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>학교모아 · 일반 로그인과 총괄 로그인 함께 사용</title>
+<title>학교모아 · 통합 요청 업데이트</title>
 <link rel="stylesheet" href="../home.css">
 <style>main{max-width:760px;padding:32px 0}button{border:0;font:inherit;cursor:pointer}textarea{display:block;width:100%;height:180px}li{margin-bottom:12px}article{padding:20px;margin:18px 0;background:white;border:1px solid #dde6f5;border-radius:16px}h3{margin-top:0}output{display:block;font-weight:600;margin-top:10px}</style>
 <main>
 <b>학교모아 · 총괄 관리자용 안내</b>
-<h2>일반 로그인과 총괄 로그인 함께 사용</h2>
-<p>이번 업데이트는 <b>교직원용 공개 배포 한 개</b>에만 적용하세요. 총괄 관리자용 비공개 배포는 그대로 유지하세요.</p>
-<p>일반 로그인에서는 기존 계정의 학교모아 비밀번호로 소속 학교만 관리합니다. 전체 학교 관리와 총괄 계정 비밀번호 변경에는 기존 Google 인증이 필요합니다.</p>
-<article>
-<h3>교직원용 · 모든 사용자</h3>
-<ol>
-<li>아래 코드를 복사하고 <a href="https://script.google.com/home" target="_blank" rel="noopener">학교모아 Apps Script 프로젝트</a>에서 Code.gs를 백업한 뒤 전체 교체하고 저장하세요.</li>
-<li>배포 → 배포 관리에서 주소가 <b>PRIOtcHfV/exec</b>로 끝나는 기존 교직원용 배포를 선택하세요.</li>
-<li>연필 → 새 버전 → 액세스 권한 <b>모든 사용자</b> 확인 → 배포.</li>
-</ol>
+<h2>통합 요청 업데이트</h2>
+<p>같은 프로젝트의 기존 배포 두 개를 순서대로 업데이트합니다. 먼저 <a href="https://script.google.com/home" target="_blank" rel="noopener">Apps Script</a>에서 Code.gs를 백업하고 배포별 기존 버전을 기록하세요. 배포가 끝날 때까지 입력을 중지하세요.</p>
+<article><h3>① 총괄 관리자용 · 나만</h3>
+<p>아래 첫 번째 코드로 Code.gs 전체를 교체하고 저장하세요. 배포 → 배포 관리 → 주소 끝이 <b>CIY2Ew9/exec</b>인 항목 → 연필 → 새 버전 → <b>나만</b> 확인 → 배포. 이 코드는 절대 공개하지 마세요.</p>
+<button class="btn" data-file="Owner.gs.txt">총괄 관리자용 코드 복사</button>
+<a class="btn light" href="Owner.gs.txt">원문 보기</a><output></output></article>
+<article><h3>② 교직원용 · 모든 사용자</h3>
+<p>같은 Code.gs를 아래 두 번째 코드로 전체 교체하고 저장하세요. 편집기에서 <b>setupSchoolMoa</b>를 선택해 한 번 실행하세요. 소유자 계정으로 권한을 확인하고 실행 완료를 기다리세요. 비공개 관리 시트 사본을 한 번 만들고 매일 정리 작업을 등록합니다. 첨부 원본은 복제하지 않습니다.</p>
+<p>배포 → 배포 관리 → 주소 끝이 <b>PRIOtcHfV/exec</b>인 항목 → 연필 → 새 버전 → <b>모든 사용자</b> 확인 → 배포. 관리 시트와 Drive 폴더는 비공개로 유지하세요.</p>
 <button class="btn" data-file="Code.gs.txt">교직원용 코드 복사</button>
-<a class="btn light" href="Code.gs.txt">원문 보기</a><output></output>
-</article>
-<p>배포 주소를 열면 ‘학교 관리자 겸용’이 표시됩니다. <a href="../">교직원 로그인</a>에서 기존 학교모아 비밀번호를 사용하세요. 계정을 추가로 등록할 필요가 없습니다.</p>
-<details><summary>이전 업데이트 · 비밀번호 자동 초기화</summary>
-<p>비밀번호 자동 초기화에 필요한 비공개 배포용 별도 코드입니다. 공개 배포에 사용하지 마세요.</p>
-<button class="btn" data-file="Owner.gs.txt">총괄 관리자용 코드 복사</button><output></output></details>
+<a class="btn light" href="Code.gs.txt">원문 보기</a><output></output></article>
+<p>③ <a href="../">일반 로그인</a>과 <a href="../admin.html">총괄 로그인</a> 양쪽에서 새 요청 만들기에 ‘자료 제출’과 ‘설문 조사’가 보이는지 확인하세요. 오류가 나면 입력을 중단하고 배포 관리에서 각 이전 버전으로 되돌리세요.</p>
 </main>
 <script>
 for(const button of document.querySelectorAll('button')){
@@ -35,7 +30,7 @@ for(const button of document.querySelectorAll('button')){
    const response=await fetch(button.dataset.file,{cache:'no-store'});
    const text=await response.text();
    const owner=button.dataset.file==='Owner.gs.txt';
-   if(!response.ok||!text.includes('registerResetPin')||text.includes('function doPost(')===owner||text.includes('function api(')!==owner)throw Error();
+   if(!response.ok||!text.includes('function setupSchoolMoa(')||!text.includes('function flowAction_(')||text.includes('function doPost(')===owner||text.includes('function api(')!==owner)throw Error();
    await navigator.clipboard.writeText(text);
    document.querySelectorAll('output').forEach(o=>o.textContent='');
    output.textContent=(owner?'총괄 관리자용':'교직원용')+' 코드를 복사했습니다.';

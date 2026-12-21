@@ -45,6 +45,13 @@ function run_(db, a, p, session) {
   );
   const admin = ["root", "admin"].includes(me.role),
     root = me.role === "root";
+  if (a==="flowDelegated") {
+    check_(root);
+    const target=schools.find(x=>x.name===p.school&&x.rootModeration&&!x.disabled);
+    check_(target);
+    return flowAction_(target,me,true,p.restore?"flowRestore":"flowTrash",{id:p.id});
+  }
+  if (a.startsWith("flow")) return flowAction_(s,me,admin,a,p);
   const own = s.certs.filter((c) => c.owner === me.id);
   const q = s.requests.find((r) => r.id === p.id);
   const kids = s.kids.filter((k) => k.room === me.room && me.room);
@@ -107,6 +114,7 @@ function run_(db, a, p, session) {
   }
   if (a === "view")
     return {
+      flow: {...flowView_(s,me,admin), delegated:root?flowDelegated_(schools):[]},
       school: s.name,
       me: publicUser(me),
       admin,
@@ -193,7 +201,7 @@ function run_(db, a, p, session) {
     const entry = entries.find((x) => x.id === p.id);
     check_(entry && (student || entry.role === "staff" || entry === me));
     const linked = student
-      ? s.requests.some((r) =>
+      ? [...(s.flows||[]), ...(s.bin||[])].some(r=>r.people?.some(x=>x.id===entry.id)) || s.requests.some((r) =>
           Object.values(r.answers).some(
             (ans) =>
               ans?.[entry.id] ||
@@ -204,7 +212,7 @@ function run_(db, a, p, session) {
           (r) => r.type === "학생 조사" && r.targets.includes(entry.id),
         );
     if (p.remove) {
-      check_(student && !linked, "이미 응답한 학생은 삭제할 수 없습니다");
+      check_(student && !linked && !(s.flows||[]).some(r=>r.people.some(x=>x.id===entry.id)), "이미 응답한 학생은 삭제할 수 없습니다");
       entries.splice(entries.indexOf(entry), 1);
       return;
     }
@@ -289,6 +297,8 @@ function run_(db, a, p, session) {
     s.certs.push({
       owner: me.id,
       fingerprint,
+      number: flowText_(p.number||""),
+      issuer: flowText_(p.issuer||""),
       title: title.trim(),
       date,
       hours,

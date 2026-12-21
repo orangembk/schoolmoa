@@ -4,6 +4,12 @@
 
 [교직원 로그인](https://orangembk.github.io/schoolmoa/) · [총괄 관리자 로그인](https://orangembk.github.io/schoolmoa/admin.html) · [역할별 사용 설명서](https://orangembk.github.io/schoolmoa/guide.html#guide) · [가상 학교 체험](https://orangembk.github.io/schoolmoa/practice/) · [학교 신청 안내](https://orangembk.github.io/schoolmoa/guide.html#apply)
 
+## 통합 요청
+
+[업데이트 안내](staff/)에 따라 두 배포를 갱신하면 새 요청 화면이 활성화됩니다. 기존 요청은 이전 형식으로 조회합니다. [체험판](practice/)은 가상교사 계정과 비밀번호 1234로 이용하세요. 새로고침하면 초기화됩니다.
+
+설문은 교직원 본인과 담임이 입력하는 학생 응답을 각각 집계합니다. 수량 제외 항목도 응답 인원에는 포함됩니다. 요청 삭제 후 30일 동안 복구할 수 있으며 개인 이수증은 유지됩니다.
+
 ## 학교 이용 신청
 
 학교와 협의한 담당자 한 분이 GitHub에 로그인해 [학교 신청서](https://github.com/orangembk/schoolmoa/issues/new?template=school.yml)에 시·군과 학교 정식 명칭을 기재해 주세요.
@@ -23,7 +29,7 @@
 | 역할 | 작업 순서 |
 | --- | --- |
 | 교직원 | 이수증 등록 → 인식된 과정명·날짜·시간 확인 → 내 연수 이력 확인 → 받은 요청에서 응답 |
-| 업무 담당자 | 새 요청 만들기 → 연수 조사·파일 제출·교직원 조사·학생 조사 선택 → 대상 및 기한 설정 → 보낸 요청에서 결과 확인 |
+| 업무 담당자 | 새 요청 만들기 → 자료 제출(일반 파일·연수 이수증) 또는 설문 조사(교직원·학생 동시 선택 가능) → 대상 및 기한 설정 → 보낸 요청에서 결과 확인 |
 | 담임 | 받은 요청 → 학생별 선택지 입력 → 저장 완료 확인 |
 | 학교 관리자 | 학교 관리 → 명단과 학급 확인 → 법정꾸러미 교내 공개 여부, 계정과 원본 요청 권한 설정 |
 
