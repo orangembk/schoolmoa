@@ -15,7 +15,7 @@ for (const release of ["Owner", "Code"]) {
   const s = {
     ...c.school_("A"),
     users: [owner, member, admin],
-    certs: [{ owner: "2", number: "123", file: { id: "pdf" } }],
+    certs: [{ owner: "2", title: "Other", number: "123", file: { id: "pdf" } }],
   };
   const act = (u, a, p = {}) =>
     c.run_(
@@ -35,6 +35,65 @@ for (const release of ["Owner", "Code"]) {
     original: true,
     id: "",
   };
+  const criteria = {
+    keys: "안전교육, 안전연수",
+    start: "2024-01-01",
+    end: "2026-12-31",
+    hours: 15,
+    mode: "단일 과정",
+  };
+  const auto = { ...request, original: false, criteria };
+  assert.throws(() => act(owner, "Write", { ...auto, original: true }));
+  assert.throws(() =>
+    act(owner, "Write", {
+      ...auto,
+      criteria: { ...criteria, start: "2027-01-01" },
+    }),
+  );
+  const sample = {
+    owner: "2",
+    title: "학교 안전 교육",
+    date: "2023-12-31",
+    hours: "15시간",
+    file: { id: "old" },
+  };
+  s.certs.push(sample);
+  act(owner, "Write", auto);
+  const rowAuto = () => c.flowView_(s, owner, false).mine[0].rows[0];
+  assert.equal(rowAuto().reason, "인정 기간 외");
+  assert.throws(() =>
+    act(member, "Answer", { rows: [{ id: "2", ids: ["old"] }] }),
+  );
+  c.save_ = (_, f) => f;
+  const register = (id, date, hours) =>
+    c.run_(
+      { schools: [s] },
+      "cert",
+      { title: "안전연수" + id, date, hours, tags: [], file: { id } },
+      { id: "2", school: "A" },
+    );
+  register("a", "2024-01-01", "7시간 30분");
+  register("b", "2026-12-31", "450분");
+  assert.equal(rowAuto().state, "미응답");
+  criteria.mode = "합산";
+  act(owner, "Write", { ...auto, id: "request" });
+  assert.equal(rowAuto().certs.length, 2);
+  criteria.mode = "시간 제한 없음";
+  act(owner, "Write", { ...auto, id: "request", version: 2 });
+  assert.equal(rowAuto().certs.length, 1);
+  criteria.mode = "단일 과정";
+  act(owner, "Write", { ...auto, id: "request", version: 3 });
+  register("pass", "2025-05-05", "15시간");
+  assert.equal(rowAuto().state, "이수");
+  assert.equal(rowAuto().certs[0].date, "2025-05-05");
+  assert.equal(rowAuto().files.length, 0);
+  assert.throws(() => act(owner, "Read", { file: "pass" }));
+  assert.equal(c.flowView_(s, owner, false).mine[0].matches, undefined);
+  act(owner, "Close", { closed: true });
+  register("late", "2026-10-01", "20시간");
+  assert.equal(rowAuto().certs[0].date, "2025-05-05");
+  s.certs.length = 1;
+  s.flows = [];
   assert.throws(() => act(member, "Write", request));
   act(owner, "Write", request);
   const answer = { rows: [{ id: "2", ids: ["pdf"] }] };

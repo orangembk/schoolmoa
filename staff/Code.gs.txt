@@ -383,6 +383,7 @@ function run_(db, a, p, session) {
       bundle: !!bundle,
       file: save_(s, file),
     });
+    for(const r of s.flows||[])if(r.criteria&&!flowClosed_(r))flowAssess_(s,r,me.id);
     return;
   }
   if (a === "new" || a === "preview") {
@@ -499,7 +500,7 @@ function run_(db, a, p, session) {
 }
 
 function doGet() {
-  return HtmlService.createHtmlOutput('<a target="_top" href="https://orangembk.github.io/schoolmoa/">학교모아 교직원 로그인</a> · 학교 관리자 겸용 · 통합 요청 2');
+  return HtmlService.createHtmlOutput('<a target="_top" href="https://orangembk.github.io/schoolmoa/">학교모아 교직원 로그인</a> · 학교 관리자 겸용 · 연수 이력 자동 확인 3');
 }
 function doPost(e) {
   let result;
@@ -797,8 +798,10 @@ function flowPerson_(s, person) {
   return teachers.length === 1 ? teachers[0].id : null;
 }
 function flowRow_(s, r, x, original) {
-  const answer = r.replies[x.id],
+  const match = r.matches?.[x.id];
+  const answer = match?.ids.length ? match : r.replies[x.id],
     row = { ...x, at: answer?.at || "", state: "미응답", files: [] };
+  if (match) row.reason = match.reason;
   if (!answer) return row;
   if (r.kind === "설문 조사") {
     const { values, complete } = answers_(
@@ -846,7 +849,7 @@ function flowView_(s, me, admin) {
     if (admin && !owner) managed.push(summary(r));
     const own = r.people.filter((x) => flowPerson_(s, x) === me.id);
     if (!owner && !own.length) continue;
-    const { people, replies, ...meta } = r;
+    const { people, replies, matches, ...meta } = r;
     const rows = owner
       ? people.map((x) => flowRow_(s, r, x, r.original && me.files === true))
       : [];
@@ -870,6 +873,7 @@ function flowView_(s, me, admin) {
     no: k.no,
   }));
   return {
+    autoTraining: true,
     moderation: admin && !!s.rootModeration,
     mine,
     managed,
@@ -992,6 +996,7 @@ function flowAction_(s, me, admin, a, p) {
     source.splice(source.indexOf(old), 1);
     if (a === "flowRestore") {
       delete old.deleted;
+      if (old.criteria && !flowClosed_(old)) flowAssess_(s, old);
       (old.kind ? list : s.requests).unshift(old);
     } else {
       old.deleted = now;
@@ -1018,6 +1023,17 @@ function flowAction_(s, me, admin, a, p) {
       "제목과 마감일을 확인하세요.",
     );
     const questions = kind === "설문 조사" ? flowQuestions_(p.questions) : [];
+    check_(!r?.criteria || p.criteria !== undefined,"새로고침 후 다시 수정하세요.");
+    const criteria =
+      kind === "연수 이수증" && p.criteria ? flowCriteria_(p.criteria) : null;
+    check_(
+      !criteria || !p.original,
+      "자동 확인에서는 원본을 요청할 수 없습니다.",
+    );
+    check_(
+      !r || !Object.keys(r.replies).length || !!criteria === !!r.criteria,
+      "응답이 있으면 자동 확인 여부를 변경할 수 없습니다.",
+    );
     const original = kind === "연수 이수증" && !!p.original;
     check_(!original || me.files === true, "원본 요청 권한이 없습니다.");
     if (r && Object.keys(r.replies).length) {
@@ -1078,6 +1094,8 @@ function flowAction_(s, me, admin, a, p) {
       kind,
       year,
       original,
+      criteria,
+      matches: null,
       questions,
       due: p.due,
       people,
@@ -1093,6 +1111,7 @@ function flowAction_(s, me, admin, a, p) {
         replies: {},
         closed: false,
       });
+    flowAssess_(s, r || list[0]);
     audit(a, r?.id || list[0].id);
     return r?.id || list[0].id;
   }
@@ -1102,6 +1121,7 @@ function flowAction_(s, me, admin, a, p) {
     check_(owner);
     r.closed = !!p.closed;
     if (!r.closed) check_(!flowClosed_(r), "마감일을 먼저 연장하세요.");
+    if (!r.closed) flowAssess_(s, r);
     audit(a, r.id);
     return true;
   }
@@ -1131,6 +1151,12 @@ function flowAction_(s, me, admin, a, p) {
   for (const raw of p.rows) {
     const person = r.people.find((x) => x.id === raw.id);
     check_(person && flowPerson_(s, person) === me.id);
+    if (r.criteria)
+      check_(
+        !r.matches[person.id].ids.length &&
+          (raw.none === true || raw.withdraw === true),
+        "자동 확인 결과를 확인하세요.",
+      );
     const old = r.replies[person.id];
     const answer = { at: stamp };
     if (raw.withdraw) {
@@ -1186,6 +1212,102 @@ function flowDelegated_(schools) {
         deleted: !!r.deleted,
       })),
     );
+}
+
+// Keep the decision at closing time. Never expose the school-wide match map.
+function flowDate_(v) {
+  return (
+    typeof v === "string" &&
+    /^20\d\d-\d\d-\d\d$/.test(v) &&
+    Number.isFinite(Date.parse(v)) &&
+    new Date(v).toISOString().slice(0, 10) === v
+  );
+}
+function flowCriteria_(p) {
+  const { start, end, mode } = p;
+  check_(
+    flowDate_(start) && flowDate_(end) && start <= end,
+    "이수 인정 기간을 확인하세요.",
+  );
+  check_(
+    ["단일 과정", "합산", "시간 제한 없음"].includes(mode),
+    "인정 방식을 선택하세요.",
+  );
+  const hours = mode === "시간 제한 없음" ? 0 : Number(p.hours);
+  check_(
+    mode === "시간 제한 없음" ||
+      (Number.isFinite(hours) && hours >= 0.01 && hours <= 10000),
+    "최소 이수 시간을 확인하세요.",
+  );
+  const keys = flowText_(p.keys, 250)
+    .split(/[,，\n]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  check_(
+    keys.length &&
+      keys.length <= 10 &&
+      keys.every((x) => x.replace(/\s/g, "").length >= 2),
+    "과정명 검색어를 두 글자 이상으로 1~10개 입력하세요.",
+  );
+  return { start, end, mode, hours, keys: keys.join(", ") };
+}
+function flowMinutes_(value) {
+  const text = String(value).replace(/\s/g, "");
+  const h = text.match(/^(\d+(?:\.\d+)?)(?:시간(?:([0-5]?\d)분)?|h)?$/i);
+  if (h) return Number(h[1]) * 60 + Number(h[2] || 0);
+  return /^\d+분$/.test(text) ? parseInt(text, 10) : 0;
+}
+function flowAssess_(s, r, only) {
+  if (!r?.criteria) return;
+  const { start, end, keys, hours, mode } = r.criteria;
+  const norm = (x) =>
+    String(x || "")
+      .replace(/\s/g, "")
+      .toLowerCase();
+  const terms = keys.split(", ").map(norm);
+  const byOwner = new Map();
+  for (const c of s.certs) {
+    if (
+      (only && c.owner !== only) ||
+      !c.file ||
+      !terms.some((t) => norm(c.title).includes(t))
+    )
+      continue;
+    if (!byOwner.has(c.owner)) byOwner.set(c.owner, []);
+    byOwner.get(c.owner).push(c);
+  }
+  if (!only) r.matches = {};
+  for (const x of r.people) {
+    if (only && x.id !== only) continue;
+    const all = byOwner.get(x.id) || [],
+      seen = new Set();
+    const valid = all
+      .filter((c) => flowDate_(c.date) && start <= c.date && c.date <= end)
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const ids = [];
+    let minutes = 0;
+    for (const c of valid) {
+      const m = flowMinutes_(c.hours);
+      const key = c.number ? norm(c.issuer) + "#" + norm(c.number) : c.file.id;
+      if ((hours && (!m || !Number.isFinite(m))) || seen.has(key)) continue;
+      if (mode === "단일 과정" && m + 1e-8 < hours * 60) continue;
+      seen.add(key);
+      ids.push(c.file.id);
+      minutes += m;
+      if (minutes + 1e-8 >= hours * 60) break;
+    }
+    const passed = ids.length && minutes + 1e-8 >= hours * 60;
+    r.matches[x.id] = {
+      ids: passed ? ids : [],
+      reason: passed
+        ? "자동 인정"
+        : valid.length
+          ? "시간 부족 또는 확인 필요"
+          : all.length
+            ? "인정 기간 외"
+            : "일치 이력 없음",
+    };
+  }
 }
 
 // Only the private database sheet is copied. Files keep their existing Drive permissions.

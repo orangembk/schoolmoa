@@ -8,7 +8,7 @@ with sync_playwright() as w:
  errors=[]
  p.on('pageerror',lambda e:(errors.append(str(e)),print('ERROR',e)))
  p.on('dialog',lambda d:(print(d.message),d.accept()))
- p.goto((sys.argv[1] if len(sys.argv)>1 else 'http://localhost:9312/')+'practice/',timeout=30000)
+ p.goto((sys.argv[1] if len(sys.argv)>1 else 'http://localhost:9378/')+'practice/',timeout=30000)
  def click(s): p.locator(s).first.click()
  def fx(k):click('[data-fx="'+k+'"]')
  def menu(t):click('nav[data-v="'+t+'"]')
@@ -72,11 +72,25 @@ with sync_playwright() as w:
   assert ('a.txt' if kind=='일반 파일' else '미이수') in p.inner_text('body')
  assert not errors
  print('Files and training PASS')
+ menu('새 요청 만들기')
+ click('input[value="연수 이수증"]')
+ click('[name=autoCheck]')
+ p.fill('#fxKeys','안전교육, 안전연수')
+ p.fill('#fxStart','2024-01-01');p.fill('#fxEnd','2026-12-31')
+ p.fill('#fxTitle','안전교육 자동 인정');p.fill('#fxDue','2099-12-31')
+ fx('write');fx('result')
+ assert '일치 이력 없음' in p.inner_text('body')
+ p.evaluate("""async()=>{await api('cert',{title:'학교 안전 교육',number:'TEST-25',date:'2025-03-02',tags:[],hours:'15시간',file:{name:'example.pdf',data:btoa('test-auto')}});await refresh()}""")
+ assert 'TEST-25' in p.inner_text('body')
+ menu('받은 요청');fx('answer')
+ assert '자동으로 인정' in p.inner_text('body')
+ assert not errors
+ print('Automatic recognition PASS')
  if len(sys.argv)==1:
   data=p.evaluate('D')
   p.route("https://script.google.com/**",lambda route:route.abort())
   for path in ['', 'admin.html']:
-   p.goto('http://localhost:9312/'+path)
+   p.goto('http://localhost:9378/'+path)
    p.wait_for_timeout(300)
    p.evaluate('d=>{api=async()=>d;D=d;page="홈";render()}',data)
    menu("자료함")

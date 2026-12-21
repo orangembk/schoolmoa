@@ -306,6 +306,7 @@ function run_(db, a, p, session) {
       bundle: !!bundle,
       file: save_(s, file),
     });
+    for(const r of s.flows||[])if(r.criteria&&!flowClosed_(r))flowAssess_(s,r,me.id);
     return;
   }
   if (a === "new" || a === "preview") {

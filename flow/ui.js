@@ -76,11 +76,23 @@
     s.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 130);
   const files = (arr, r) =>
     arr.map((f) => btn("↓ " + f.name, "file", f.id, "link")).join(" ");
+  const criteriaText = (q) =>
+    q.keys +
+    " · " +
+    q.start +
+    " ~ " +
+    q.end +
+    " · " +
+    q.mode +
+    (q.hours ? " " + q.hours + "시간 이상" : "");
   const intro = (r) =>
     "<h3>" +
     E(r.title) +
     "</h3><p>" +
     E([r.kind, member(r.creator), r.due + " 마감", status(r)].join(" · ")) +
+    (r.criteria
+      ? "</p><p><b>기존 이력 자동 확인</b> · " + E(criteriaText(r.criteria))
+      : "") +
     '</p><div class="fx-note">' +
     r.note
       .split(/(https?:\/\/[^\s]+)/g)
@@ -503,6 +515,53 @@
       })
       .join("");
   }
+  function autoForm(r) {
+    if (!D.flow.autoTraining) return "";
+    const q = r.criteria || {};
+    return wrap(
+      "fxAuto",
+      "<fieldset class=fx-flat " +
+        (r.hasAnswers ? "disabled" : "") +
+        ">" +
+        tick("autoCheck", "yes", "기존 이력 자동 확인", !!r.criteria) +
+        "</fieldset>" +
+        wrap(
+          "fxRule",
+          "<p>과정명에 검색어 중 하나가 포함되면 확인합니다. 원본은 공개되지 않습니다.</p>" +
+            input(
+              "과정명 검색어 · 쉼표로 구분",
+              "fxKeys",
+              q.keys,
+              "text",
+              'placeholder="안전교육, 안전연수" maxlength="250"',
+            ) +
+            tools(
+              input(
+                "인정 시작일",
+                "fxStart",
+                q.start || Number(year) - 2 + "-01-01",
+                "date",
+              ),
+              input("인정 종료일", "fxEnd", q.end || year + "-12-31", "date"),
+            ) +
+            label(
+              "인정 방식",
+              pick("fxMode", ["단일 과정", "합산", "시간 제한 없음"], q.mode),
+            ) +
+            wrap(
+              "fxLimit",
+              input(
+                "최소 이수 시간",
+                "fxHours",
+                q.hours || 15,
+                "number",
+                'min="0.01" step="0.01"',
+              ),
+            ) +
+            "<p>단일 과정은 한 건으로 충족해야 합니다. 합산은 인정 기간 전체의 시간을 더합니다.</p>",
+        ),
+    );
+  }
   function compose() {
     const r = edit || {},
       kind = r.kind || normal,
@@ -544,6 +603,7 @@
           ) +
           attachment("참고자료 및 제출 양식", copy ? [] : r.refs) +
           input("제출 마감일", "fxDue", copy ? "" : r.due, "date") +
+          autoForm(r) +
           wrap(
             "fxOriginal",
             D.me.files && (!locked || r.original)
@@ -664,7 +724,13 @@
     const poll = kindNow() === survey;
     $("fxGroups").hidden = $("fxSurvey").hidden = !poll;
     $("fxSub").hidden = poll;
-    $("fxOriginal").hidden = kindNow() !== training;
+    const auto = !!one("autoCheck");
+    if ($("fxAuto")) {
+      $("fxAuto").hidden = kindNow() !== training;
+      $("fxRule").hidden = !auto;
+      $("fxLimit").hidden = val("#fxMode") === "시간 제한 없음";
+    }
+    $("fxOriginal").hidden = kindNow() !== training || auto;
     $("fxStaff").hidden = poll && !checked("aud").includes("staff");
     $("fxKids").hidden = !poll || !checked("aud").includes("kids");
     for (const room of all(".fx-room")) {
@@ -693,7 +759,17 @@
       questions: readQuestions(),
       targets: targets(),
       keep: checked("keep"),
-      original: !!one("original"),
+      criteria:
+        kindNow() === training && one("autoCheck")
+          ? {
+              keys: val("#fxKeys"),
+              start: val("#fxStart"),
+              end: val("#fxEnd"),
+              mode: val("#fxMode"),
+              hours: val("#fxHours"),
+            }
+          : null,
+      original: !one("autoCheck") && !!one("original"),
       uploads: await selectedFiles($("fxUpload")),
     };
     if (edit && !copy)
@@ -839,7 +915,29 @@
     } else if (r.kind === survey) body = personFields(r, self);
     else if (r.kind === normal)
       body = files(self.files, r) + attachment("제출 파일", self.files);
-    else
+    else if (r.criteria) {
+      body =
+        "<h3>" +
+        E(self.state + " · " + self.reason) +
+        "</h3>" +
+        (self.state === "이수"
+          ? "<p>자동으로 인정되어 따로 제출할 필요가 없습니다.</p>" +
+            self.certs
+              .map(
+                (c) =>
+                  "<p>" +
+                  E([c.title, c.date, c.hours, c.number].join(" · ")) +
+                  "</p>",
+              )
+              .join("")
+          : "<p>원본은 비공개입니다. 인정 기간과 과정명, 이수 시간을 확인하세요.</p>" +
+            (closed
+              ? ""
+              : btn("＋ 이수증 등록하기", "newCert", "", "blue wide") +
+                (self.at
+                  ? btn("미이수 응답 회수", "withdraw", "", "link")
+                  : btn("미이수로 응답", "none", "", "link"))));
+    } else
       body =
         "<p>" +
         (r.original
@@ -883,7 +981,7 @@
           (closed ? "disabled" : "") +
           ">" +
           body +
-          (!closed && personal
+          (!closed && personal && !r.criteria
             ? tools(
                 btn("제출하기", "send", "", "blue"),
                 self.at ? btn("제출 회수", "withdraw", "", "fx-danger") : "",
@@ -973,7 +1071,7 @@
       form.insertAdjacentHTML(
         "beforebegin",
         panel(
-          "<p>등록 후 해당 요청으로 돌아갑니다. 이수증을 선택하고 제출하기를 누르세요.</p>" +
+          "<p>등록 후 요청으로 돌아갑니다. 자동 확인 요청은 판정 결과를 확인하고, 일반 요청은 이수증을 선택해 제출하세요.</p>" +
             btn("요청으로 돌아가기", "backCert"),
         ),
       );
@@ -1125,6 +1223,7 @@
         "번호",
         "성명",
         "상태",
+        ...(r.criteria ? ["자동 판정"] : []),
         ...(train
           ? ["연수명", "이수번호", "이수일", "시간", "기관"]
           : r.kind === normal
@@ -1140,6 +1239,7 @@
           x.no || "",
           x.name,
           x.state,
+          ...(r.criteria ? [x.reason] : []),
           ...(train
             ? [c.title, c.number, c.date, c.hours, c.issuer]
             : r.kind === normal
@@ -1175,6 +1275,17 @@
           : "전체 통계",
       summary(r, rows, r.kind === survey ? audience : (x) => x.job),
     );
+    if (r.criteria)
+      add("인정 기준", [
+        ["과정명 검색어", "시작일", "종료일", "방식", "최소 시간"],
+        [
+          r.criteria.keys,
+          r.criteria.start,
+          r.criteria.end,
+          r.criteria.mode,
+          r.criteria.hours,
+        ],
+      ]);
     if (r.kind === survey) {
       for (const [name, key] of [
         ["대상별 통계", audience],
@@ -1239,6 +1350,9 @@
           " · " +
           percent(n, rows.length) +
           "</h3>" +
+          (r.criteria
+            ? "<p>추가 확인 필요 " + (rows.length - n) + "명</p>"
+            : "") +
           bar(n, rows.length) +
           table(summary(r, rows, kinds ? audience : (x) => x.job)),
       ) +
